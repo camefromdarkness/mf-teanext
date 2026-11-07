@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { authorizeStaff } from "@/lib/admin-auth";
 import {
-  getMoyskladCustomerOrderStates,
   MoyskladError,
   setMoyskladCustomerOrderState,
 } from "@/lib/moysklad";
 import { prisma } from "@/lib/prisma";
+import { getCachedMoyskladCustomerOrderStates } from "@/lib/moysklad-sync";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -61,7 +61,13 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 
   try {
-    const states = await getMoyskladCustomerOrderStates();
+    const states = await getCachedMoyskladCustomerOrderStates();
+    if (!states) {
+      return NextResponse.json(
+        { error: "Список статусов МойСклад ещё загружается. Обновите страницу через несколько секунд." },
+        { status: 503 },
+      );
+    }
     const selectedState = states.find((state) => state.id === body.stateId);
     if (!selectedState) {
       return NextResponse.json(
@@ -96,12 +102,15 @@ export async function PATCH(request: Request, context: RouteContext) {
         status: body.decision === "paid" ? "PAID" : "REJECTED",
         moyskladStatus: moyskladStatus.name,
         moyskladStatusType: moyskladStatus.type,
+        moyskladStatusCheckedAt: new Date(),
       },
       select: { id: true, status: true, moyskladStatus: true },
     });
     return NextResponse.json(updated);
   } catch (error) {
-    console.error(`Не удалось изменить статус заказа ${order.id}.`, error);
+    if (!(error instanceof MoyskladError && error.suppressed)) {
+      console.error(`Не удалось изменить статус заказа ${order.id}.`, error);
+    }
     return NextResponse.json(
       {
         error:

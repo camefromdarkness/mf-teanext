@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { normalizeRussianPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 
@@ -52,11 +52,11 @@ const FAILED_REQUEST_COOLDOWN_MS = 60_000;
 const DEFAULT_API_PAUSE_MS = 60_000;
 const MAX_PARALLEL_API_REQUESTS = 4;
 const API_BUDGET_WINDOW_MS = 3_000;
-// The app uses a user token: cap at 30 of the documented 45 units per window,
-// allowing for the higher request weights that take effect later in 2026.
+const API_REQUEST_LEASE_MS = 30_000;
+// Reserve 15 units from the documented 45-unit window for safety.
 const API_BUDGET_UNITS = 30;
-const apiRequestWindow: { at: number; units: number }[] = [];
-let activeApiRequests = 0;
+const MAX_ENTITY_PUTS_PER_MINUTE = 50;
+const ENTITY_PUT_WINDOW_MS = 60_000;
 let apiPauseUntil = 0;
 let apiPauseError: MoyskladError | null = null;
 let apiProbeInFlight = false;
@@ -114,31 +114,121 @@ function trimCache(cache: Map<string, RequestCacheEntry>) {
   }
 }
 
-async function acquireApiSlot(path: string) {
+function entityPutKey(path: string) {
+  const segments = path.split("?", 1)[0].split("/").filter(Boolean);
+  return segments.length >= 3 ? `/${segments.slice(0, 3).join("/")}` : path;
+}
+
+async function acquireApiSlot(path: string, method: string) {
   // Stock reports cost 5 units; other user-token requests are budgeted at 4.
   const units = path.startsWith("/report/stock/all/") ? 5 : 4;
+  const putEntity = method === "PUT" ? entityPutKey(path) : null;
   while (true) {
     const now = Date.now();
-    while (apiRequestWindow[0]?.at <= now - API_BUDGET_WINDOW_MS) {
-      apiRequestWindow.shift();
-    }
-    const usedUnits = apiRequestWindow.reduce((total, entry) => total + entry.units, 0);
-    if (
-      activeApiRequests < MAX_PARALLEL_API_REQUESTS &&
-      usedUnits + units <= API_BUDGET_UNITS
-    ) {
-      activeApiRequests += 1;
-      apiRequestWindow.push({ at: now, units });
-      return () => {
-        activeApiRequests = Math.max(0, activeApiRequests - 1);
-      };
-    }
+    const currentTime = new Date(now);
+    const windowStart = new Date(now - API_BUDGET_WINDOW_MS);
+    const putWindowStart = new Date(now - ENTITY_PUT_WINDOW_MS);
+    const expiresAt = new Date(now + API_REQUEST_LEASE_MS);
+    const id = randomUUID();
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(846212, 1)`;
+      await tx.moyskladApiRequest.deleteMany({
+        where: { requestedAt: { lte: putWindowStart }, expiresAt: { lte: currentTime } },
+      });
+      const [usage] = await tx.$queryRaw<{
+        usedUnits: bigint;
+        activeRequests: bigint;
+        oldestRequest: Date | null;
+        earliestLease: Date | null;
+        entityPuts: bigint;
+        oldestEntityPut: Date | null;
+      }[]>`
+        SELECT
+          COALESCE(SUM("units") FILTER (WHERE "requestedAt" > ${windowStart}), 0)::bigint AS "usedUnits",
+          COUNT(*) FILTER (WHERE "expiresAt" > ${currentTime})::bigint AS "activeRequests",
+          MIN("requestedAt") FILTER (WHERE "requestedAt" > ${windowStart}) AS "oldestRequest",
+          MIN("expiresAt") FILTER (WHERE "expiresAt" > ${currentTime}) AS "earliestLease",
+          COUNT(*) FILTER (WHERE "putEntity" = ${putEntity} AND "requestedAt" > ${putWindowStart})::bigint AS "entityPuts",
+          MIN("requestedAt") FILTER (WHERE "putEntity" = ${putEntity} AND "requestedAt" > ${putWindowStart}) AS "oldestEntityPut"
+        FROM "MoyskladApiRequest"
+      `;
+      const canAcquire =
+        Number(usage.activeRequests) < MAX_PARALLEL_API_REQUESTS &&
+        Number(usage.usedUnits) + units <= API_BUDGET_UNITS &&
+        (putEntity === null || Number(usage.entityPuts) < MAX_ENTITY_PUTS_PER_MINUTE);
 
-    const nextWindowTime = apiRequestWindow[0]
-      ? apiRequestWindow[0].at + API_BUDGET_WINDOW_MS + 1
-      : now + 50;
-    await new Promise((resolve) => setTimeout(resolve, Math.max(25, nextWindowTime - now)));
+      if (canAcquire) {
+        await tx.moyskladApiRequest.create({
+          data: { id, requestedAt: currentTime, expiresAt, units, putEntity },
+        });
+        return { acquired: true, waitMs: 0 };
+      }
+
+      const releaseTimes: number[] = [];
+      if (Number(usage.activeRequests) >= MAX_PARALLEL_API_REQUESTS && usage.earliestLease) {
+        releaseTimes.push(usage.earliestLease.getTime());
+      }
+      if (Number(usage.usedUnits) + units > API_BUDGET_UNITS && usage.oldestRequest) {
+        releaseTimes.push(usage.oldestRequest.getTime() + API_BUDGET_WINDOW_MS + 1);
+      }
+      if (
+        putEntity !== null &&
+        Number(usage.entityPuts) >= MAX_ENTITY_PUTS_PER_MINUTE &&
+        usage.oldestEntityPut
+      ) {
+        releaseTimes.push(usage.oldestEntityPut.getTime() + ENTITY_PUT_WINDOW_MS + 1);
+      }
+      const waitUntil = releaseTimes.length ? Math.max(...releaseTimes) : now + 100;
+      return { acquired: false, waitMs: Math.max(25, waitUntil - now) };
+    });
+
+    if (result.acquired) {
+      return () =>
+        prisma.moyskladApiRequest.updateMany({
+          where: { id },
+          data: { expiresAt: new Date() },
+        }).catch(() => undefined);
+    }
+    const jitterMs = Math.floor(Math.random() * 50);
+    await new Promise((resolve) => setTimeout(resolve, result.waitMs + jitterMs));
   }
+}
+
+async function getPersistentRequestFailure(key: string) {
+  const failure = await prisma.moyskladApiFailure.findUnique({ where: { id: key } });
+  if (!failure) return null;
+  if (failure.blockedUntil <= new Date()) {
+    await prisma.moyskladApiFailure.deleteMany({ where: { id: key } });
+    return null;
+  }
+  return new MoyskladError(
+    failure.message,
+    failure.status ?? undefined,
+    true,
+    failure.blockedUntil.getTime() - Date.now(),
+    failure.code ?? undefined,
+  );
+}
+
+async function persistRequestFailure(key: string, error: MoyskladError) {
+  const now = new Date();
+  await prisma.moyskladApiFailure.upsert({
+    where: { id: key },
+    create: {
+      id: key,
+      status: error.status ?? null,
+      code: error.code ?? null,
+      message: error.message.slice(0, 255),
+      blockedUntil: new Date(now.getTime() + FAILED_REQUEST_COOLDOWN_MS),
+    },
+    update: {
+      status: error.status ?? null,
+      code: error.code ?? null,
+      message: error.message.slice(0, 255),
+      blockedUntil: new Date(now.getTime() + FAILED_REQUEST_COOLDOWN_MS),
+    },
+  });
+  await prisma.moyskladApiFailure.deleteMany({ where: { blockedUntil: { lte: now } } });
 }
 
 function getRetryDelay(response: Response) {
@@ -279,13 +369,22 @@ async function request<T>(
   }
   if (failed) failedRequestCache.delete(key);
 
+  const persistentFailure = await getPersistentRequestFailure(key);
+  if (persistentFailure) {
+    failedRequestCache.set(key, {
+      expiresAt: Date.now() + (persistentFailure.cooldownMs ?? FAILED_REQUEST_COOLDOWN_MS),
+      value: persistentFailure,
+    });
+    throw persistentFailure;
+  }
+
   const inFlight = inFlightRequests.get(key);
   if (inFlight) return (await inFlight) as T;
 
   const task = (async () => {
     let isProbe = false;
     if (apiPauseUntil > Date.now()) throw pausedApiError();
-    const releaseApiSlot = await acquireApiSlot(path);
+    const releaseApiSlot = await acquireApiSlot(path, method);
 
     try {
       if (apiPauseUntil > Date.now()) throw pausedApiError();
@@ -306,6 +405,7 @@ async function request<T>(
         successfulGetCache.set(key, { expiresAt: Date.now() + ttl, value: result });
         trimCache(successfulGetCache);
       }
+      await prisma.moyskladApiFailure.deleteMany({ where: { id: key } }).catch(() => undefined);
       return result;
     } catch (error) {
       const requestError =
@@ -319,6 +419,9 @@ async function request<T>(
         value: requestError,
       });
       trimCache(failedRequestCache);
+      if (!requestError.suppressed) {
+        await persistRequestFailure(key, requestError).catch(() => undefined);
+      }
       const shouldPauseIntegration =
         requestError.status === 401 ||
         requestError.status === 429 ||
@@ -352,6 +455,7 @@ async function performRequest<T>(path: string, init: RequestInit = {}): Promise<
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
   headers.set("Accept", "application/json;charset=utf-8");
+  headers.set("Accept-Encoding", "gzip");
   if (init.body) headers.set("Content-Type", "application/json");
 
   const response = await fetch(`${API_URL}${path}`, {

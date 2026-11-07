@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import AdminUsersPanel from "@/components/AdminUsersPanel";
 import AdminActionDialogs from "@/components/admin/AdminActionDialogs";
@@ -17,6 +17,23 @@ import {
   type PendingOrderAction,
   type StaffRole,
 } from "@/components/admin/types";
+
+type MoyskladHealth = {
+  status: "ok" | "problem" | "not_configured";
+  stock: {
+    fetchedAt: string | null;
+    ageSeconds: number | null;
+    fresh: boolean;
+    error: string | null;
+  };
+  orderStatuses: { error: string | null };
+  api: {
+    pausedUntil: string | null;
+    lastStatus: number | null;
+    lastCode: number | null;
+    message: string | null;
+  };
+};
 
 function isAdminOrder(value: unknown): value is AdminOrder {
   if (
@@ -139,6 +156,54 @@ export default function AdminPanel({
   const [orderStateById, setOrderStateById] = useState<
     Record<string, { paid?: string; rejected?: string }>
   >({});
+  const [moyskladHealth, setMoyskladHealth] = useState<MoyskladHealth | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadHealth = async () => {
+      try {
+        const response = await fetch("/api/admin/moysklad/health", { cache: "no-store" });
+        if (!response.ok) return;
+        const health: unknown = await response.json();
+        if (
+          active &&
+          typeof health === "object" &&
+          health !== null &&
+          "status" in health &&
+          (health.status === "ok" || health.status === "problem" || health.status === "not_configured") &&
+          "stock" in health &&
+          typeof health.stock === "object" &&
+          health.stock !== null &&
+          "ageSeconds" in health.stock &&
+          (typeof health.stock.ageSeconds === "number" || health.stock.ageSeconds === null) &&
+          "fresh" in health.stock &&
+          typeof health.stock.fresh === "boolean" &&
+          "error" in health.stock &&
+          (typeof health.stock.error === "string" || health.stock.error === null) &&
+          "orderStatuses" in health &&
+          typeof health.orderStatuses === "object" &&
+          health.orderStatuses !== null &&
+          "error" in health.orderStatuses &&
+          (typeof health.orderStatuses.error === "string" || health.orderStatuses.error === null) &&
+          "api" in health &&
+          typeof health.api === "object" &&
+          health.api !== null &&
+          "message" in health.api &&
+          (typeof health.api.message === "string" || health.api.message === null)
+        ) {
+          setMoyskladHealth(health as MoyskladHealth);
+        }
+      } catch {
+        // The status banner is informational; the admin panel remains usable if it cannot load.
+      }
+    };
+    void loadHealth();
+    const interval = window.setInterval(() => void loadHealth(), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
 
 
   useEffect(() => {
@@ -153,7 +218,7 @@ export default function AdminPanel({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [pendingOrderAction, orderActionBusyId]);
 
-  async function loadOrders(page = ordersPage) {
+  const loadOrders = useCallback(async (page = ordersPage) => {
     setOrdersLoading(true);
     setOrdersError("");
     setOrdersNotice("");
@@ -200,7 +265,15 @@ export default function AdminPanel({
     } finally {
       setOrdersLoading(false);
     }
-  }
+  }, [ordersPage]);
+
+  useEffect(() => {
+    if (activeTab !== "orders" || !ordersLoaded) return;
+    const interval = window.setInterval(() => {
+      void loadOrders(ordersPage);
+    }, 60_000);
+    return () => window.clearInterval(interval);
+  }, [activeTab, loadOrders, ordersLoaded, ordersPage]);
 
   async function loadOrderStates() {
     try {
@@ -364,6 +437,30 @@ export default function AdminPanel({
         </button>
       </div>
       {error && <p className="admin-error" role="alert">{error}</p>}
+      <div
+        className={`admin-moysklad-health ${moyskladHealth?.status ?? "loading"}`}
+        role="status"
+        aria-live="polite"
+      >
+        <strong>МойСклад</strong>
+        {moyskladHealth?.status === "ok" ? (
+          <span>
+            Остатки обновлены {moyskladHealth.stock.ageSeconds ?? 0} сек. назад.
+            {moyskladHealth.orderStatuses.error ? " Статусы заказов обновить не удалось." : ""}
+          </span>
+        ) : moyskladHealth?.status === "not_configured" ? (
+          <span>Интеграция не настроена.</span>
+        ) : moyskladHealth?.status === "problem" ? (
+          <span>
+            Синхронизация требует внимания: {moyskladHealth.api.message ?? moyskladHealth.stock.error ?? moyskladHealth.orderStatuses.error ?? "остатки устарели или ещё не загружены"}
+            {moyskladHealth.stock.ageSeconds !== null && ` (снимок ${moyskladHealth.stock.ageSeconds} сек. назад)`}
+            {moyskladHealth.api.lastStatus && ` · HTTP ${moyskladHealth.api.lastStatus}`}
+            {moyskladHealth.api.lastCode && ` · код ${moyskladHealth.api.lastCode}`}
+          </span>
+        ) : (
+          <span>Проверяем свежесть остатков…</span>
+        )}
+      </div>
       <nav
         className="admin-tabs"
         role="tablist"

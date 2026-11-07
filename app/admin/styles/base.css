@@ -213,6 +213,23 @@
     }
 
     .admin-error { margin: 0 0 16px; color: #ff8c8c; }
+    .admin-moysklad-health {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        margin: 0 0 18px;
+        padding: 11px 14px;
+        border: 1px solid #353535;
+        border-radius: 4px;
+        background: #111;
+        color: #bbb;
+        font-size: 0.84rem;
+        line-height: 1.5;
+    }
+    .admin-moysklad-health strong { color: #eee; }
+    .admin-moysklad-health.ok { border-color: #315b3d; background: #101912; }
+    .admin-moysklad-health.problem { border-color: #744343; background: #1a1111; color: #ffc0b5; }
+    .admin-moysklad-health.not_configured { border-color: #715f32; background: #1a1710; color: #ead49a; }
     @media (max-width: 700px) {
         .admin-confirm-dialog { padding: 24px 20px; }
     }

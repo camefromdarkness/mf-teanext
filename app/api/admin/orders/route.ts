@@ -1,14 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
-import {
-  getMoyskladCustomerOrderStatus,
-  MoyskladError,
-} from "@/lib/moysklad";
 import { authorizeStaff } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 
 const PAGE_SIZE = 30;
-const MAX_STATUS_SYNC_PER_PAGE = 10;
 
 export async function GET(request: Request) {
   const access = await authorizeStaff();
@@ -49,76 +44,14 @@ export async function GET(request: Request) {
         },
       });
 
-    const syncIds = new Set(
-      orders
-        .filter((order) => order.status === "PENDING" && order.moyskladOrderId)
-        .slice(0, MAX_STATUS_SYNC_PER_PAGE)
-        .map((order) => order.id),
-    );
-
-    let statusSyncFailed = false;
-    const synchronizedOrders = [];
-    for (let index = 0; index < orders.length; index += 5) {
-      const batch = orders.slice(index, index + 5);
-      synchronizedOrders.push(
-        ...(await Promise.all(
-          batch.map(async (order) => {
-            if (!order.moyskladOrderId || !syncIds.has(order.id)) return order;
-            try {
-              const externalStatus = await getMoyskladCustomerOrderStatus(
-                order.moyskladOrderId,
-              );
-              if (
-                order.moyskladStatus !== externalStatus.name ||
-                order.moyskladStatusType !== externalStatus.type ||
-                (order.status === "PENDING" &&
-                  (externalStatus.type === "Unsuccessful" ||
-                    ["Отменен", "Отклонен", "Удален", "Возврат"].includes(
-                      externalStatus.name,
-                    )))
-              ) {
-                const externalOrderWasCancelled =
-                  externalStatus.type === "Unsuccessful" ||
-                  ["Отменен", "Отклонен", "Удален", "Возврат"].includes(
-                    externalStatus.name,
-                  );
-                const status =
-                  order.status === "PENDING" && externalOrderWasCancelled
-                    ? "REJECTED"
-                    : order.status;
-                await prisma.order.update({
-                  where: { id: order.id },
-                  data: {
-                    moyskladStatus: externalStatus.name,
-                    moyskladStatusType: externalStatus.type,
-                    status,
-                  },
-                });
-                return {
-                  ...order,
-                  moyskladStatus: externalStatus.name,
-                  moyskladStatusType: externalStatus.type,
-                  status,
-                };
-              }
-            } catch (error) {
-              statusSyncFailed = true;
-              if (!(error instanceof MoyskladError && error.suppressed)) {
-                console.error(
-                  `Не удалось обновить статус заказа ${order.id} из МойСклад.`,
-                  error,
-                );
-              }
-            }
-            return order;
-          }),
-        )),
-      );
-    }
+    const statusSync = await prisma.moyskladSyncTask.findUnique({
+      where: { id: "order-statuses" },
+      select: { lastError: true },
+    });
 
     return NextResponse.json(
       {
-        orders: synchronizedOrders,
+        orders,
         page,
         pageSize: PAGE_SIZE,
         total,
@@ -127,22 +60,17 @@ export async function GET(request: Request) {
       {
         headers: {
           "Cache-Control": "no-store",
-          "X-Moysklad-Status-Sync": statusSyncFailed ? "failed" : "ok",
+          "X-Moysklad-Status-Sync": statusSync?.lastError ? "failed" : "ok",
         },
       },
     );
   } catch (error) {
-    if (!(error instanceof MoyskladError && error.suppressed)) {
-      console.error("Не удалось загрузить заказы для админ-панели.", error);
-    }
-    const isMoyskladFailure = error instanceof MoyskladError;
+    console.error("Не удалось загрузить заказы для админ-панели.", error);
     return NextResponse.json(
       {
-        error: isMoyskladFailure
-          ? error.message
-          : "Не удалось загрузить заказы.",
+        error: "Не удалось загрузить заказы.",
       },
-      { status: isMoyskladFailure ? 502 : 500 },
+      { status: 500 },
     );
   }
 }

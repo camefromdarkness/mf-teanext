@@ -115,6 +115,7 @@ model Order {
   status               OrderStatus @default(PENDING)
   moyskladStatus       String?
   moyskladStatusType   String?
+  moyskladStatusCheckedAt DateTime?
   total                Int
   user                 User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
   items                OrderItem[]
@@ -146,4 +147,48 @@ model MoyskladApiCircuit {
   lastCode    Int?
   lastMessage String?   @db.VarChar(255)
   updatedAt   DateTime  @updatedAt
+}
+
+model MoyskladApiRequest {
+  id          String   @id @db.Uuid
+  requestedAt DateTime
+  expiresAt   DateTime
+  units       Int
+  putEntity   String?
+
+  @@index([requestedAt])
+  @@index([expiresAt])
+  @@index([putEntity, requestedAt])
+}
+
+model MoyskladApiFailure {
+  id          String   @id @db.VarChar(64)
+  status      Int?
+  code        Int?
+  message     String   @db.VarChar(255)
+  blockedUntil DateTime
+  updatedAt   DateTime @updatedAt
+
+  @@index([blockedUntil])
+}
+
+model MoyskladStockSnapshot {
+  storeId        String
+  assortmentId   String
+  availableStock Float
+  fetchedAt      DateTime
+
+  @@id([storeId, assortmentId])
+  @@index([storeId, fetchedAt])
+}
+
+model MoyskladSyncTask {
+  id            String    @id
+  nextRunAt     DateTime
+  leaseUntil    DateTime?
+  lastAttemptAt DateTime?
+  lastSuccessAt DateTime?
+  lastError     String?   @db.VarChar(255)
+  payload       Json?
+  updatedAt     DateTime  @updatedAt
 }

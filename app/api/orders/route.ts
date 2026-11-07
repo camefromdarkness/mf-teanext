@@ -275,17 +275,6 @@ export async function POST(request: Request) {
 
       const userId = session.user.id;
 
-      const stock = await getMoyskladAvailableStock(
-        preparedItems.map((item) => item.moyskladAssortmentId),
-      );
-      validateAvailableStock(
-        preparedItems.map((item) => ({
-          assortmentId: item.moyskladAssortmentId,
-          quantity: item.quantity,
-        })),
-        stock,
-      );
-
       try {
         order = await prisma.$transaction(async (tx) => {
           await tx.$queryRaw`SELECT pg_advisory_xact_lock(846210, hashtext(${userId})) IS NULL`;

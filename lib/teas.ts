@@ -1,7 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { Tea } from "@/data/teas";
-import { getMoyskladAvailableStock, MoyskladError } from "@/lib/moysklad";
 
 type TeaRecord = Awaited<ReturnType<typeof findTeas>>[number];
 
@@ -54,28 +53,31 @@ export async function getTeas() {
   const assortmentIds = teas.flatMap((tea) =>
     tea.moyskladAssortmentId ? [tea.moyskladAssortmentId] : [],
   );
-  let stock: Map<string, number> | null;
-  try {
-    stock = await getMoyskladAvailableStock(assortmentIds, { cacheTtlMs: 30_000 });
-  } catch (error) {
-    if (!(error instanceof MoyskladError && error.suppressed)) {
-      console.error(
-        "Не удалось проверить остатки в МойСклад. Каталог будет показан без данных об остатках.",
-        error,
-      );
-    }
-    stock = null;
-  }
+  const storeId = process.env.MOYSKLAD_STORE_ID?.trim();
+  const snapshots =
+    storeId && assortmentIds.length > 0
+      ? await prisma.moyskladStockSnapshot.findMany({
+          where: { storeId, assortmentId: { in: assortmentIds } },
+          select: { assortmentId: true, availableStock: true, fetchedAt: true },
+        })
+      : [];
+  const stockByAssortmentId = new Map(
+    snapshots
+      .filter((snapshot) => {
+        const age = Date.now() - snapshot.fetchedAt.getTime();
+        return age >= 0 && age <= 90_000;
+      })
+      .map((snapshot) => [snapshot.assortmentId, snapshot.availableStock]),
+  );
 
   return teas.map((tea) => ({
     ...tea,
     availableStock:
-      tea.moyskladAssortmentId && stock !== null
-        ? stock.get(tea.moyskladAssortmentId) ?? 0
+      tea.moyskladAssortmentId && stockByAssortmentId.has(tea.moyskladAssortmentId)
+        ? stockByAssortmentId.get(tea.moyskladAssortmentId) ?? 0
         : null,
   }));
 }
-
 export async function getAllTeas() {
   return (await findTeas(true)).map(toTea);
 }
