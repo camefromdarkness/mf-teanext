@@ -131,7 +131,12 @@ async function acquireApiSlot(path: string, method: string) {
     const expiresAt = new Date(now + API_REQUEST_LEASE_MS);
     const id = randomUUID();
     const result = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(846212, 1)`;
+      await tx.$queryRaw`
+        WITH lock_guard AS MATERIALIZED (
+          SELECT pg_advisory_xact_lock(846212, 1)
+        )
+        SELECT 1 AS locked FROM lock_guard
+      `;
       await tx.moyskladApiRequest.deleteMany({
         where: { requestedAt: { lte: putWindowStart }, expiresAt: { lte: currentTime } },
       });
