@@ -4,45 +4,81 @@ import { authorizeStaff } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 
 const PAGE_SIZE = 30;
+const ORDER_STATUSES = ["PENDING", "PAID", "REJECTED"] as const;
 
 export async function GET(request: Request) {
   const access = await authorizeStaff();
   if (!access.authorized) return access.response;
 
   try {
-    const rawPage = new URL(request.url).searchParams.get("page") ?? "1";
+    const searchParams = new URL(request.url).searchParams;
+    const rawPage = searchParams.get("page") ?? "1";
+    const rawStatus = searchParams.get("status") ?? "all";
+    const rawSync = searchParams.get("sync") ?? "all";
+    const query = (searchParams.get("q") ?? "").trim();
+
     if (!/^[1-9]\d*$/.test(rawPage) || !Number.isSafeInteger(Number(rawPage))) {
       return NextResponse.json({ error: "Некорректный номер страницы." }, { status: 400 });
     }
+    if (rawStatus !== "all" && !ORDER_STATUSES.includes(rawStatus as (typeof ORDER_STATUSES)[number])) {
+      return NextResponse.json({ error: "Некорректный фильтр статуса." }, { status: 400 });
+    }
+    if (rawSync !== "all" && rawSync !== "synced" && rawSync !== "unsynced") {
+      return NextResponse.json({ error: "Некорректный фильтр синхронизации." }, { status: 400 });
+    }
+    if (query.length > 100) {
+      return NextResponse.json({ error: "Поисковый запрос слишком длинный." }, { status: 400 });
+    }
+
+    const where: Prisma.OrderWhereInput = {
+      ...(rawStatus !== "all" ? { status: rawStatus as (typeof ORDER_STATUSES)[number] } : {}),
+      ...(rawSync === "synced"
+        ? { moyskladOrderId: { not: null } }
+        : rawSync === "unsynced"
+          ? { moyskladOrderId: null }
+          : {}),
+      ...(query
+        ? {
+            OR: [
+              { id: { contains: query, mode: "insensitive" } },
+              { id: { endsWith: query, mode: "insensitive" } },
+              { contactName: { contains: query, mode: "insensitive" } },
+              { phoneNumber: { contains: query } },
+            ],
+          }
+        : {}),
+    };
+
     const requestedPage = Number(rawPage);
-    const total = await prisma.order.count();
+    const total = await prisma.order.count({ where });
     const totalPages = Math.ceil(total / PAGE_SIZE);
     const page = Math.min(requestedPage, Math.max(totalPages, 1));
     const orders = await prisma.order.findMany({
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        skip: (page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
-        select: {
-          id: true,
-          contactName: true,
-          phoneNumber: true,
-          status: true,
-          total: true,
-          createdAt: true,
-          moyskladOrderId: true,
-          moyskladStatus: true,
-          moyskladStatusType: true,
-          items: {
-            select: {
-              id: true,
-              teaName: true,
-              teaUnit: true,
-              quantity: true,
-              unitPrice: true,
-            },
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      select: {
+        id: true,
+        contactName: true,
+        phoneNumber: true,
+        status: true,
+        total: true,
+        createdAt: true,
+        moyskladOrderId: true,
+        moyskladStatus: true,
+        moyskladStatusType: true,
+        items: {
+          select: {
+            id: true,
+            teaName: true,
+            teaUnit: true,
+            quantity: true,
+            unitPrice: true,
           },
         },
-      });
+      },
+    });
 
     const statusSync = await prisma.moyskladSyncTask.findUnique({
       where: { id: "order-statuses" },

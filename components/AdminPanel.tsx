@@ -145,6 +145,9 @@ export default function AdminPanel({
   const [ordersLoaded, setOrdersLoaded] = useState(false);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersPage, setOrdersPage] = useState(1);
+  const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [orderSyncFilter, setOrderSyncFilter] = useState("all");
+  const [orderSearch, setOrderSearch] = useState("");
   const [ordersTotalPages, setOrdersTotalPages] = useState(1);
   const [ordersTotal, setOrdersTotal] = useState(0);
   const [ordersError, setOrdersError] = useState("");
@@ -224,12 +227,13 @@ export default function AdminPanel({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [pendingOrderAction, orderActionBusyId]);
 
-  const loadOrders = useCallback(async (page = ordersPage) => {
+  const loadOrders = useCallback(async (page = ordersPage, filters = { status: orderStatusFilter, sync: orderSyncFilter, q: orderSearch }) => {
     setOrdersLoading(true);
     setOrdersError("");
     setOrdersNotice("");
     try {
-      const response = await fetch(`/api/admin/orders?page=${page}`, {
+      const params = new URLSearchParams({ page: String(page), status: filters.status, sync: filters.sync, q: filters.q });
+      const response = await fetch(`/api/admin/orders?${params.toString()}`, {
         cache: "no-store",
       });
       if (!response.ok) {
@@ -271,7 +275,7 @@ export default function AdminPanel({
     } finally {
       setOrdersLoading(false);
     }
-  }, [ordersPage]);
+  }, [ordersPage, orderStatusFilter, orderSyncFilter, orderSearch]);
 
   useEffect(() => {
     if (activeTab !== "orders" || !ordersLoaded) return;
@@ -580,6 +584,12 @@ export default function AdminPanel({
           orderStateById={orderStateById} canDeleteOrders={canDeleteOrders} loadOrders={loadOrders}
           loadOrderStates={loadOrderStates} setOrderStateById={setOrderStateById}
           requestOrderStatus={requestOrderStatus} requestDeleteOrder={requestDeleteOrder}
+          orderStatusFilter={orderStatusFilter} orderSyncFilter={orderSyncFilter} orderSearch={orderSearch}
+          setOrderStatusFilter={(value) => { setOrderStatusFilter(value); void loadOrders(1, { status: value, sync: orderSyncFilter, q: orderSearch }); }}
+          setOrderSyncFilter={(value) => { setOrderSyncFilter(value); void loadOrders(1, { status: orderStatusFilter, sync: value, q: orderSearch }); }}
+          setOrderSearch={setOrderSearch}
+          applyOrderSearch={() => void loadOrders(1, { status: orderStatusFilter, sync: orderSyncFilter, q: orderSearch.trim() })}
+          resetOrderFilters={() => { setOrderStatusFilter("all"); setOrderSyncFilter("all"); setOrderSearch(""); void loadOrders(1, { status: "all", sync: "all", q: "" }); }}
         />
       ) : (
         <AdminUsersPanel role={role} currentUserId={currentUserId} />
