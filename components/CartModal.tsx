@@ -462,7 +462,6 @@ export default function CartModal({
           )}
           {!checkoutState?.success && (
             <p className="cart-stock-warning" role="note">
-              Если магазин не подтвердит заказ, пока в МойСклад он имеет статус «Новый», заказ автоматически отменится через {autoCancelHours} ч.
             </p>
           )}
           {!checkoutState?.success && (
