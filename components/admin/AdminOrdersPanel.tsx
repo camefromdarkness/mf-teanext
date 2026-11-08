@@ -68,6 +68,14 @@ export default function AdminOrdersPanel(props: Props) {
     setOrderStateById,
     requestOrderStatus,
     requestDeleteOrder,
+    orderStatusFilter,
+    orderSyncFilter,
+    orderSearch,
+    setOrderStatusFilter,
+    setOrderSyncFilter,
+    setOrderSearch,
+    applyOrderSearch,
+    resetOrderFilters,
   } = props;
   return (
         <section
