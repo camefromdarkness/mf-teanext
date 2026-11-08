@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     const rawSync = searchParams.get("sync") ?? "all";
     const query = (searchParams.get("q") ?? "").trim();
 
-    if (!/^[1-9]\\d*$/.test(rawPage) || !Number.isSafeInteger(Number(rawPage))) {
+    if (!/^[1-9]\d*$/.test(rawPage) || !Number.isSafeInteger(Number(rawPage))) {
       return NextResponse.json({ error: "Некорректный номер страницы." }, { status: 400 });
     }
     if (rawStatus !== "all" && !ORDER_STATUSES.includes(rawStatus as (typeof ORDER_STATUSES)[number])) {
