@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import TeaStore from "@/components/TeaStore";
 import { connection } from "next/server";
 import { getTeas } from "@/lib/teas";
+import { getMoyskladOrderAutoCancelHours } from "@/lib/order-policy";
 
 export default function Home() {
   return (
@@ -19,6 +20,9 @@ export default function Home() {
 
 async function TeaCatalog() {
   await connection();
-  const teas = await getTeas();
-  return <TeaStore teas={teas} />;
+  const [teas, autoCancelHours] = await Promise.all([
+    getTeas(),
+    Promise.resolve(getMoyskladOrderAutoCancelHours()),
+  ]);
+  return <TeaStore teas={teas} autoCancelHours={autoCancelHours} />;
 }

@@ -8,6 +8,7 @@ import AccountTabs from "@/components/AccountTabs";
 import AccountProfileForm from "@/components/AccountProfileForm";
 import SignOutButton from "@/components/SignOutButton";
 import { prisma } from "@/lib/prisma";
+import { getMoyskladOrderAutoCancelHours } from "@/lib/order-policy";
 
 export const metadata = {
   title: "Личный кабинет",
@@ -203,6 +204,9 @@ async function AccountContent() {
                             <p className="account-order-note">
                               Заказ будет принят после отправки сообщения и
                               подтверждения магазином.
+                            </p>
+                            <p className="account-order-note">
+                              Если заказ не подтвердят и его статус в МойСклад останется «Новый», он автоматически отменится через {getMoyskladOrderAutoCancelHours()} ч.
                             </p>
                             <a
                               className="account-order-send"

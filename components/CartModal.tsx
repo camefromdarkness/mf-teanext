@@ -16,6 +16,7 @@ type CartModalProps = {
   onOpenTea: (tea: Tea) => void;
   onQuantityChange: (id: number, quantity: number) => void;
   onOrderCreated: () => void;
+  autoCancelHours: number;
 };
 
 type CheckoutProfile = {
@@ -39,6 +40,7 @@ export default function CartModal({
   onOpenTea,
   onQuantityChange,
   onOrderCreated,
+  autoCancelHours,
 }: CartModalProps) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
@@ -141,18 +143,40 @@ export default function CartModal({
     setCheckoutState(null);
     try {
       checkoutKey.current ??= crypto.randomUUID();
-      const response = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          checkoutKey: checkoutKey.current,
-          items: lines.map(({ tea, quantity }) => ({
-            id: tea.id,
-            quantity,
-          })),
-        }),
-      });
-      const result: unknown = await response.json();
+      let response: Response | null = null;
+      let result: unknown;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        response = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            checkoutKey: checkoutKey.current,
+            items: lines.map(({ tea, quantity }) => ({
+              id: tea.id,
+              quantity,
+            })),
+          }),
+        });
+        result = await response.json();
+        const code =
+          typeof result === "object" &&
+          result !== null &&
+          "code" in result &&
+          typeof result.code === "string"
+            ? result.code
+            : "";
+        if (response.status !== 503 || code !== "CHECKOUT_BUSY" || attempt === 2) {
+          break;
+        }
+
+        const retryAfter = response.headers.get("Retry-After");
+        const retryAfterSeconds = retryAfter ? Number(retryAfter) : Number.NaN;
+        const waitMs = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+          ? Math.min(5, retryAfterSeconds) * 1000
+          : 2000;
+        await new Promise((resolve) => window.setTimeout(resolve, waitMs));
+      }
+      if (!response) throw new Error("Сервер не вернул ответ при оформлении заказа.");
       if (!response.ok) {
         const errorMessage =
           typeof result === "object" &&
@@ -434,6 +458,11 @@ export default function CartModal({
             <p className="cart-stock-warning" role="alert">
               Не удалось подтвердить количество одного или нескольких товаров.
               Уменьшите их количество или повторите попытку позже.
+            </p>
+          )}
+          {!checkoutState?.success && (
+            <p className="cart-stock-warning" role="note">
+              Если магазин не подтвердит заказ, пока в МойСклад он имеет статус «Новый», заказ автоматически отменится через {autoCancelHours} ч.
             </p>
           )}
           {!checkoutState?.success && (

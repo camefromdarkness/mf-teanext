@@ -93,7 +93,13 @@ function updateCart(
   }
 }
 
-export default function TeaStore({ teas }: { teas: Tea[] }) {
+export default function TeaStore({
+  teas,
+  autoCancelHours,
+}: {
+  teas: Tea[];
+  autoCancelHours: number;
+}) {
   const [search, setSearch] = useState("");
   const [activeType, setActiveType] = useState("all");
   const [cartOpen, setCartOpen] = useState(false);
@@ -242,6 +248,7 @@ export default function TeaStore({ teas }: { teas: Tea[] }) {
         open={cartOpen}
         cart={cart}
         teas={teas}
+        autoCancelHours={autoCancelHours}
         onClose={() => setCartOpen(false)}
         onOpenTea={openTea}
         onQuantityChange={(id, quantity) => {

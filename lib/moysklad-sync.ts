@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { lockMoyskladOrderMutation } from "@/lib/moysklad-order-lock";
+import { getMoyskladOrderAutoCancelMs } from "@/lib/order-policy";
 import {
   getMoyskladAvailableStock,
   getMoyskladCustomerOrderStatus,
@@ -13,7 +14,6 @@ import {
 const STOCK_REFRESH_MS = 30_000;
 const ORDER_STATUS_REFRESH_MS = 60_000;
 const OLD_ORDER_STATUS_REFRESH_MS = 15 * 60_000;
-const PENDING_ORDER_AUTO_CANCEL_MS = 6 * 60 * 60_000;
 const AUTO_CANCEL_RETRY_MS = 15 * 60_000;
 const ORDER_STATES_REFRESH_MS = 5 * 60_000;
 const JOB_LEASE_MS = 90_000;
@@ -120,13 +120,15 @@ function wasCancelled(name: string, type: string | null) {
 }
 
 async function refreshPendingOrderStatuses() {
+  let firstStatusFailure: unknown = null;
   const now = Date.now();
-  const autoCancelBefore = new Date(now - PENDING_ORDER_AUTO_CANCEL_MS);
+  const autoCancelBefore = new Date(now - getMoyskladOrderAutoCancelMs());
   const recentCheckBefore = new Date(now - ORDER_STATUS_REFRESH_MS);
   const oldCheckBefore = new Date(now - OLD_ORDER_STATUS_REFRESH_MS);
   const orders = await prisma.order.findMany({
     where: {
       status: "PENDING",
+      moyskladOrderId: { not: null },
       OR: [
         {
           createdAt: { gt: autoCancelBefore },
@@ -155,23 +157,35 @@ async function refreshPendingOrderStatuses() {
 
   for (const order of orders) {
     if (!order.moyskladOrderId) continue;
-    const externalStatus = await getMoyskladCustomerOrderStatus(order.moyskladOrderId);
-    const cancelled = wasCancelled(externalStatus.name, externalStatus.type);
-    await prisma.order.updateMany({
-      where: { id: order.id, status: "PENDING", moyskladOrderId: order.moyskladOrderId },
-      data: {
-        moyskladStatus: externalStatus.name,
-        moyskladStatusType: externalStatus.type,
-        moyskladStatusCheckedAt: new Date(),
-        ...(cancelled ? { status: "REJECTED" as const } : {}),
-      },
-    });
+    try {
+      const externalStatus = await getMoyskladCustomerOrderStatus(order.moyskladOrderId);
+      const cancelled = wasCancelled(externalStatus.name, externalStatus.type);
+      await prisma.order.updateMany({
+        where: { id: order.id, status: "PENDING", moyskladOrderId: order.moyskladOrderId },
+        data: {
+          moyskladStatus: externalStatus.name,
+          moyskladStatusType: externalStatus.type,
+          moyskladStatusCheckedAt: new Date(),
+          ...(cancelled ? { status: "REJECTED" as const } : {}),
+        },
+      });
+    } catch (error) {
+      await prisma.order.updateMany({
+        where: { id: order.id, status: "PENDING", moyskladOrderId: order.moyskladOrderId },
+        data: { moyskladStatusCheckedAt: new Date() },
+      }).catch(() => undefined);
+      if (!(error instanceof MoyskladError && error.suppressed)) {
+        console.error(`Не удалось обновить статус заказа ${order.id} из МойСклад.`, error);
+      }
+      firstStatusFailure ??= error;
+    }
   }
+  if (firstStatusFailure) throw firstStatusFailure;
 }
 
 async function autoCancelExpiredOrders() {
   const now = Date.now();
-  const cutoff = new Date(now - PENDING_ORDER_AUTO_CANCEL_MS);
+  const cutoff = new Date(now - getMoyskladOrderAutoCancelMs());
   const retryBefore = new Date(now - AUTO_CANCEL_RETRY_MS);
   const orders = await prisma.order.findMany({
     where: {
@@ -230,12 +244,7 @@ async function autoCancelExpiredOrders() {
           return;
         }
 
-        const states = await getCachedMoyskladCustomerOrderStates();
-        const unsuccessfulState = wasCancelled(externalStatus.name, externalStatus.type)
-          ? states?.find((state) => state.name === externalStatus.name && state.stateType === "Unsuccessful") ??
-            states?.find((state) => state.stateType === "Unsuccessful")
-          : states?.find((state) => state.stateType === "Unsuccessful");
-        if (!unsuccessfulState) {
+        if (externalStatus.name.trim().toLocaleLowerCase("ru") !== "новый") {
           await tx.order.update({
             where: { id: current.id },
             data: {
@@ -246,6 +255,16 @@ async function autoCancelExpiredOrders() {
             },
           });
           return;
+        }
+
+        const states = await getCachedMoyskladCustomerOrderStates();
+        const unsuccessfulState = states?.find(
+          (state) =>
+            state.stateType === "Unsuccessful" &&
+            state.name.trim().toLocaleLowerCase("ru").replaceAll("ё", "е") === "отменен",
+        );
+        if (!unsuccessfulState) {
+          throw new Error("В МойСклад не найден статус «Отменен» типа «Неуспешный» для автоотмены.");
         }
 
         const cancelledStatus = await setMoyskladCustomerOrderState(
