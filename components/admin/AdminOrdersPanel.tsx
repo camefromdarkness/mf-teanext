@@ -37,6 +37,7 @@ type Props = {
   setOrderSyncFilter: (value: string) => void;
   setOrderSearch: (value: string) => void;
   applyOrderSearch: () => void;
+  resetOrderFilters: () => void;
 };
 function isUnsuccessfulMoyskladStatus(
   status: string | null,
@@ -131,11 +132,7 @@ export default function AdminOrdersPanel(props: Props) {
             <button
               type="button"
               className="admin-secondary-button"
-              onClick={() => {
-                setOrderSearch("");
-                setOrderStatusFilter("all");
-                setOrderSyncFilter("all");
-              }}
+              onClick={resetOrderFilters}
               disabled={ordersLoading}
             >
               Сбросить фильтры
