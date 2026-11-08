@@ -160,13 +160,24 @@ async function refreshPendingOrderStatuses() {
     try {
       const externalStatus = await getMoyskladCustomerOrderStatus(order.moyskladOrderId);
       const cancelled = wasCancelled(externalStatus.name, externalStatus.type);
+      const isNew =
+        externalStatus.name.trim().toLocaleLowerCase("ru") === "новый";
+
       await prisma.order.updateMany({
-        where: { id: order.id, status: "PENDING", moyskladOrderId: order.moyskladOrderId },
+        where: {
+          id: order.id,
+          status: "PENDING",
+          moyskladOrderId: order.moyskladOrderId,
+        },
         data: {
           moyskladStatus: externalStatus.name,
           moyskladStatusType: externalStatus.type,
           moyskladStatusCheckedAt: new Date(),
-          ...(cancelled ? { status: "REJECTED" as const } : {}),
+          ...(cancelled
+            ? { status: "REJECTED" as const }
+            : !isNew
+              ? { status: "PAID" as const }
+              : {}),
         },
       });
     } catch (error) {
@@ -230,7 +241,7 @@ async function autoCancelExpiredOrders() {
         }
 
         const externalStatus = await getMoyskladCustomerOrderStatus(current.moyskladOrderId);
-        if (externalStatus.name === "Удален") {
+        if (wasCancelled(externalStatus.name, externalStatus.type)) {
           await tx.order.update({
             where: { id: current.id },
             data: {
@@ -248,6 +259,7 @@ async function autoCancelExpiredOrders() {
           await tx.order.update({
             where: { id: current.id },
             data: {
+              status: "PAID",
               moyskladStatus: externalStatus.name,
               moyskladStatusType: externalStatus.type,
               moyskladStatusCheckedAt: attemptedAt,
