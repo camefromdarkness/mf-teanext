@@ -30,6 +30,13 @@ type Props = {
     action: "paid" | "rejected",
   ) => void;
   requestDeleteOrder: (order: AdminOrder) => void;
+  orderStatusFilter: string;
+  orderSyncFilter: string;
+  orderSearch: string;
+  setOrderStatusFilter: (value: string) => void;
+  setOrderSyncFilter: (value: string) => void;
+  setOrderSearch: (value: string) => void;
+  applyOrderSearch: () => void;
 };
 function isUnsuccessfulMoyskladStatus(
   status: string | null,
@@ -87,6 +94,51 @@ export default function AdminOrdersPanel(props: Props) {
               disabled={ordersLoading || orderActionBusyId !== ""}
             >
               {ordersLoading ? "Загружаем…" : "Обновить"}
+            </button>
+          </div>
+          <div className="admin-order-filters" aria-label="Фильтры заказов">
+            <label>
+              Поиск по номеру, имени или телефону
+              <input
+                type="search"
+                value={orderSearch}
+                maxLength={100}
+                placeholder="Например, +7… или номер заказа"
+                onChange={(event) => setOrderSearch(event.target.value)}
+                onKeyDown={(event) => { if (event.key === "Enter") applyOrderSearch(); }}
+              />
+            </label>
+            <label>
+              Статус заказа
+              <select value={orderStatusFilter} onChange={(event) => setOrderStatusFilter(event.target.value)}>
+                <option value="all">Все статусы</option>
+                <option value="PENDING">Ожидает подтверждения</option>
+                <option value="PAID">Оплачен</option>
+                <option value="REJECTED">Отклонён</option>
+              </select>
+            </label>
+            <label>
+              Синхронизация с МойСклад
+              <select value={orderSyncFilter} onChange={(event) => setOrderSyncFilter(event.target.value)}>
+                <option value="all">Все заказы</option>
+                <option value="synced">Синхронизирован</option>
+                <option value="unsynced">Не синхронизирован</option>
+              </select>
+            </label>
+            <button type="button" className="admin-save-button" onClick={applyOrderSearch} disabled={ordersLoading}>
+              Найти
+            </button>
+            <button
+              type="button"
+              className="admin-secondary-button"
+              onClick={() => {
+                setOrderSearch("");
+                setOrderStatusFilter("all");
+                setOrderSyncFilter("all");
+              }}
+              disabled={ordersLoading}
+            >
+              Сбросить фильтры
             </button>
           </div>
           {ordersError && <p className="admin-error" role="alert">{ordersError}</p>}
