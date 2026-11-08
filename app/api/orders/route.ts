@@ -389,10 +389,20 @@ export async function POST(request: Request) {
       );
     }
     if (error instanceof StockChangedError) {
-      await prisma.order.updateMany({
-        where: { checkoutKey: (body as { checkoutKey?: string }).checkoutKey, status: "PENDING", moyskladOrderId: null },
-        data: { status: "REJECTED", moyskladSyncRequired: false },
-      }).catch(() => undefined);
+      // A stock conflict means checkout never completed. Remove the temporary
+      // local order instead of leaving a rejected/unsynced entry in order history.
+      // The checkout key becomes reusable, so the customer can retry after
+      // updating the cart. Never delete an order already linked to MoySklad.
+      await prisma.order.deleteMany({
+        where: {
+          checkoutKey: (body as { checkoutKey?: string }).checkoutKey,
+          userId: session.user.id,
+          status: "PENDING",
+          moyskladOrderId: null,
+        },
+      }).catch((cleanupError: unknown) => {
+        console.error("Не удалось удалить незавершённый заказ после изменения остатков.", cleanupError);
+      });
       const storeId = process.env.MOYSKLAD_STORE_ID?.trim();
       if (storeId && error.latestStock) {
         const fetchedAt = new Date();
