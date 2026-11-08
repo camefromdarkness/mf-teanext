@@ -3,7 +3,7 @@ import { authorizeStaff } from "@/lib/admin-auth";
 import { moyskladIsConfigured } from "@/lib/moysklad";
 import { prisma } from "@/lib/prisma";
 
-const STOCK_STALE_AFTER_MS = 90_000;
+const STOCK_STALE_AFTER_MS = 5 * 60_000;
 
 export async function GET() {
   const access = await authorizeStaff();
@@ -11,7 +11,7 @@ export async function GET() {
 
   try {
     const storeId = process.env.MOYSKLAD_STORE_ID?.trim();
-    const [latestSnapshot, stockSync, statusSync, circuit] = await Promise.all([
+    const [latestSnapshot, stockSync, statusSync, expirationSync, circuit] = await Promise.all([
       storeId
         ? prisma.moyskladStockSnapshot.findFirst({
             where: { storeId },
@@ -25,6 +25,10 @@ export async function GET() {
       }),
       prisma.moyskladSyncTask.findUnique({
         where: { id: "order-statuses" },
+        select: { lastAttemptAt: true, lastSuccessAt: true, lastError: true },
+      }),
+      prisma.moyskladSyncTask.findUnique({
+        where: { id: "order-expiration" },
         select: { lastAttemptAt: true, lastSuccessAt: true, lastError: true },
       }),
       prisma.moyskladApiCircuit.findUnique({
@@ -41,7 +45,7 @@ export async function GET() {
     const stockFresh = stockAgeMs !== null && stockAgeMs <= STOCK_STALE_AFTER_MS;
     const status = !moyskladIsConfigured()
       ? "not_configured"
-      : apiPaused || stockSync?.lastError || statusSync?.lastError || !stockFresh
+      : apiPaused || stockSync?.lastError || statusSync?.lastError || expirationSync?.lastError || !stockFresh
         ? "problem"
         : "ok";
 
@@ -60,6 +64,11 @@ export async function GET() {
           lastAttemptAt: statusSync?.lastAttemptAt?.toISOString() ?? null,
           lastSuccessAt: statusSync?.lastSuccessAt?.toISOString() ?? null,
           error: statusSync?.lastError ?? null,
+        },
+        orderExpiration: {
+          lastAttemptAt: expirationSync?.lastAttemptAt?.toISOString() ?? null,
+          lastSuccessAt: expirationSync?.lastSuccessAt?.toISOString() ?? null,
+          error: expirationSync?.lastError ?? null,
         },
         api: {
           pausedUntil: pausedUntil?.toISOString() ?? null,

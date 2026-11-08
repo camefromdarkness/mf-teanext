@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Tea } from "@/data/teas";
 import type { CartLine } from "@/components/types";
@@ -39,6 +40,7 @@ export default function CartModal({
   onQuantityChange,
   onOrderCreated,
 }: CartModalProps) {
+  const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [profile, setProfile] = useState<CheckoutProfile | null>(null);
   const [profileStatus, setProfileStatus] = useState<
@@ -166,6 +168,7 @@ export default function CartModal({
           typeof result.code === "string"
             ? result.code
             : "";
+        if (code === "STOCK_CHANGED") router.refresh();
         setCheckoutState({
           message: errorMessage,
           ...(code === "AUTH_REQUIRED"

@@ -65,7 +65,7 @@ export async function getTeas() {
     snapshots
       .filter((snapshot) => {
         const age = Date.now() - snapshot.fetchedAt.getTime();
-        return age >= 0 && age <= 90_000;
+        return age >= 0 && age <= 5 * 60_000;
       })
       .map((snapshot) => [snapshot.assortmentId, snapshot.availableStock]),
   );

@@ -10,6 +10,19 @@ const MAX_FILE_SIZE = 8 * 1024 * 1024;
 const MAX_REQUEST_SIZE = MAX_FILE_SIZE + 64 * 1024;
 const MAX_PIXELS = 36_000_000;
 
+sharp.block({ operation: ["VipsForeignLoadSvg", "VipsForeignLoadHeif"] });
+
+function hasSupportedImageHeader(buffer: Buffer) {
+  const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const isPng = buffer.subarray(0, 8).equals(
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  );
+  const isWebp =
+    buffer.toString("ascii", 0, 4) === "RIFF" &&
+    buffer.toString("ascii", 8, 12) === "WEBP";
+  return isJpeg || isPng || isWebp;
+}
+
 export async function GET() {
   const access = await authorizeStaff();
   if (!access.authorized) return access.response;
@@ -205,8 +218,22 @@ export async function POST(request: Request) {
 
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
+    if (!hasSupportedImageHeader(buffer)) {
+      return NextResponse.json(
+        { error: "Поддерживаются только корректные JPG, PNG и WebP." },
+        { status: 400 },
+      );
+    }
     const image = sharp(buffer, { limitInputPixels: MAX_PIXELS });
-    const metadata = await image.metadata();
+    let metadata: Awaited<ReturnType<typeof image.metadata>>;
+    try {
+      metadata = await image.metadata();
+    } catch {
+      return NextResponse.json(
+        { error: "Поддерживаются только корректные JPG, PNG и WebP." },
+        { status: 400 },
+      );
+    }
     if (
       !metadata.format ||
       !["jpeg", "png", "webp"].includes(metadata.format) ||

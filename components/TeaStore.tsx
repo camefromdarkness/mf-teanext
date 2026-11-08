@@ -123,9 +123,9 @@ export default function TeaStore({ teas }: { teas: Tea[] }) {
     });
   }, [activeType, search, teas]);
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
-  const stockUnavailable = teas.some(
-    (tea) => tea.moyskladAssortmentId && tea.availableStock == null,
-  );
+  const linkedTeas = teas.filter((tea) => tea.moyskladAssortmentId);
+  const hasFreshStockData = linkedTeas.some((tea) => typeof tea.availableStock === "number");
+  const stockUnavailable = linkedTeas.length > 0 && !hasFreshStockData;
 
   useEffect(() => {
     if (!cartOpen && (!selectedTea || teaClosing)) return;

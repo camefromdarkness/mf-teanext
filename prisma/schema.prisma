@@ -105,24 +105,27 @@ model TeaImage {
 }
 
 model Order {
-  id                   String      @id @default(cuid())
-  checkoutKey          String?     @unique
-  moyskladOrderId      String?     @unique
-  moyskladSyncRequired Boolean     @default(false)
-  userId               String?
-  contactName          String?
-  phoneNumber          String      @db.VarChar(32)
-  status               OrderStatus @default(PENDING)
-  moyskladStatus       String?
-  moyskladStatusType   String?
-  moyskladStatusCheckedAt DateTime?
-  total                Int
-  user                 User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
-  items                OrderItem[]
-  createdAt            DateTime    @default(now())
-  updatedAt            DateTime    @updatedAt
+  id                            String      @id @default(cuid())
+  checkoutKey                   String?     @unique
+  moyskladOrderId               String?     @unique
+  moyskladSyncRequired          Boolean     @default(false)
+  userId                        String?
+  contactName                   String?
+  phoneNumber                   String      @db.VarChar(32)
+  status                        OrderStatus @default(PENDING)
+  moyskladStatus                String?
+  moyskladStatusType            String?
+  moyskladStatusCheckedAt       DateTime?
+  moyskladAutoCancelAttemptedAt DateTime?
+  total                         Int
+  user                          User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  items                         OrderItem[]
+  createdAt                     DateTime    @default(now())
+  updatedAt                     DateTime    @updatedAt
 
   @@index([userId, createdAt])
+  @@index([status, createdAt, moyskladStatusCheckedAt])
+  @@index([status, createdAt, moyskladAutoCancelAttemptedAt])
 }
 
 model OrderItem {
@@ -140,13 +143,13 @@ model OrderItem {
 }
 
 model MoyskladApiCircuit {
-  id          String    @id
+  id           String    @id
   blockedUntil DateTime?
-  probeUntil  DateTime?
-  lastStatus  Int?
-  lastCode    Int?
-  lastMessage String?   @db.VarChar(255)
-  updatedAt   DateTime  @updatedAt
+  probeUntil   DateTime?
+  lastStatus   Int?
+  lastCode     Int?
+  lastMessage  String?   @db.VarChar(255)
+  updatedAt    DateTime  @updatedAt
 }
 
 model MoyskladApiRequest {
@@ -162,12 +165,12 @@ model MoyskladApiRequest {
 }
 
 model MoyskladApiFailure {
-  id          String   @id @db.VarChar(64)
-  status      Int?
-  code        Int?
-  message     String   @db.VarChar(255)
+  id           String   @id @db.VarChar(64)
+  status       Int?
+  code         Int?
+  message      String   @db.VarChar(255)
   blockedUntil DateTime
-  updatedAt   DateTime @updatedAt
+  updatedAt    DateTime @updatedAt
 
   @@index([blockedUntil])
 }

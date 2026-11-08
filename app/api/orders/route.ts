@@ -57,16 +57,22 @@ function validateAvailableStock(
     if (item.quantity > available) {
       throw new StockChangedError(
         "Остаток одного из товаров изменился. Обновите каталог и проверьте корзину.",
-        409,
+        stock,
       );
     }
   }
 }
 
 class PendingOrderLimitError extends Error {}
-class StockChangedError extends MoyskladError {}
+class StockChangedError extends MoyskladError {
+  constructor(message: string, readonly latestStock?: Map<string, number>) {
+    super(message, 409);
+  }
+}
+class CheckoutBusyError extends Error {}
 
-const MAX_PENDING_ORDERS_PER_USER = 2;
+const MAX_PENDING_ORDERS_PER_USER = 3;
+const MAX_PRECHECK_SNAPSHOT_AGE_MS = 5 * 60_000;
 
 function orderResponse(order: {
   id: string;
@@ -289,6 +295,28 @@ export async function POST(request: Request) {
           if (pendingCount >= MAX_PENDING_ORDERS_PER_USER) {
             throw new PendingOrderLimitError();
           }
+          const storeId = process.env.MOYSKLAD_STORE_ID?.trim();
+          if (storeId) {
+            const recentSnapshots = await tx.moyskladStockSnapshot.findMany({
+              where: {
+                storeId,
+                assortmentId: { in: preparedItems.map((item) => item.moyskladAssortmentId) },
+                fetchedAt: { gte: new Date(Date.now() - MAX_PRECHECK_SNAPSHOT_AGE_MS) },
+              },
+              select: { assortmentId: true, availableStock: true },
+            });
+            const stockByAssortmentId = new Map(
+              recentSnapshots.map((snapshot) => [snapshot.assortmentId, snapshot.availableStock]),
+            );
+            for (const item of preparedItems) {
+              const available = stockByAssortmentId.get(item.moyskladAssortmentId);
+              if (available !== undefined && item.quantity > Math.floor(available)) {
+                throw new StockChangedError(
+                  "По последним данным склада этого количества нет. Обновите каталог и проверьте корзину.",
+                );
+              }
+            }
+          }
           return tx.order.create({
             data: { checkoutKey, moyskladSyncRequired: true, userId, contactName, phoneNumber, total, items: { create: preparedItems } },
             include: { items: true },
@@ -299,10 +327,16 @@ export async function POST(request: Request) {
           return NextResponse.json(
             {
               error:
-                "У вас уже есть 2 неподтверждённых заказа. Дождитесь подтверждения или попросите магазин отменить один из них.",
+                "У вас уже есть 3 неподтверждённых заказа. Дождитесь подтверждения или попросите магазин отменить один из них.",
               code: "PENDING_ORDER_LIMIT",
             },
             { status: 429 },
+          );
+        }
+        if (error instanceof StockChangedError) {
+          return NextResponse.json(
+            { error: error.message, code: "STOCK_CHANGED" },
+            { status: 409 },
           );
         }
         if (
@@ -323,12 +357,10 @@ export async function POST(request: Request) {
     }
 
     order = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`
-        WITH lock_guard AS MATERIALIZED (
-          SELECT pg_advisory_xact_lock(846211, 1)
-        )
-        SELECT 1 AS locked FROM lock_guard
-      `;
+          const [lock] = await tx.$queryRaw<{ locked: boolean }[]>`
+            SELECT pg_try_advisory_xact_lock(846211, 1) AS locked
+          `;
+          if (!lock?.locked) throw new CheckoutBusyError();
       const currentOrder = await tx.order.findUniqueOrThrow({ where: { id: order!.id }, include: { items: true } });
       if (currentOrder.moyskladOrderId) return currentOrder;
       const externalCode = `mf-web-${checkoutKey}`;
@@ -338,7 +370,10 @@ export async function POST(request: Request) {
           if (!item.moyskladAssortmentId) throw new MoyskladError("У заказа нет сохранённой связи с товаром МойСклад.");
           return { assortmentId: item.moyskladAssortmentId, quantity: item.quantity, unitPrice: item.unitPrice };
         });
-        const stock = await getMoyskladAvailableStock(orderItems.map((item) => item.assortmentId));
+        const stock = await getMoyskladAvailableStock(
+          orderItems.map((item) => item.assortmentId),
+          { deduplicate: false, cache: false },
+        );
         validateAvailableStock(orderItems, stock);
         moyskladOrder = await createMoyskladCustomerOrder({ externalCode, localOrderId: currentOrder.id, contactName: currentOrder.contactName, phoneNumber: currentOrder.phoneNumber, items: orderItems });
       }
@@ -347,11 +382,32 @@ export async function POST(request: Request) {
 
     return NextResponse.json(orderResponse(order));
   } catch (error) {
+    if (error instanceof CheckoutBusyError) {
+      return NextResponse.json(
+        { error: "Уже оформляется другой заказ. Подождите пару секунд и повторите попытку.", code: "CHECKOUT_BUSY" },
+        { status: 503, headers: { "Retry-After": "2" } },
+      );
+    }
     if (error instanceof StockChangedError) {
       await prisma.order.updateMany({
         where: { checkoutKey: (body as { checkoutKey?: string }).checkoutKey, status: "PENDING", moyskladOrderId: null },
         data: { status: "REJECTED", moyskladSyncRequired: false },
       }).catch(() => undefined);
+      const storeId = process.env.MOYSKLAD_STORE_ID?.trim();
+      if (storeId && error.latestStock) {
+        const fetchedAt = new Date();
+        await prisma.$transaction(
+          [...error.latestStock].map(([assortmentId, availableStock]) =>
+            prisma.moyskladStockSnapshot.upsert({
+              where: { storeId_assortmentId: { storeId, assortmentId } },
+              create: { storeId, assortmentId, availableStock, fetchedAt },
+              update: { availableStock, fetchedAt },
+            }),
+          ),
+        ).catch((snapshotError: unknown) => {
+          console.error("Не удалось обновить снимок остатков после отказа оформления.", snapshotError);
+        });
+      }
     }
     if (!(error instanceof MoyskladError && error.suppressed)) {
       console.error("Не удалось записать заказ в МойСклад.", error);
@@ -362,9 +418,15 @@ export async function POST(request: Request) {
         error: isMoyskladFailure
           ? error.message
           : "Не удалось оформить заказ. Проверьте соединение и попробуйте ещё раз.",
-        code: isMoyskladFailure ? "MOYSKLAD_SYNC_FAILED" : "ORDER_FAILED",
+        code: error instanceof StockChangedError
+          ? "STOCK_CHANGED"
+          : isMoyskladFailure ? "MOYSKLAD_SYNC_FAILED" : "ORDER_FAILED",
       },
-      { status: isMoyskladFailure && error.status === 409 ? 409 : 502 },
+      {
+        status: isMoyskladFailure && (error.status === 409 || error.status === 503)
+          ? error.status
+          : 502,
+      },
     );
   }
 }

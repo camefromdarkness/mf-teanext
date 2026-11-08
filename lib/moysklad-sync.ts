@@ -1,23 +1,27 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
+import { lockMoyskladOrderMutation } from "@/lib/moysklad-order-lock";
 import {
   getMoyskladAvailableStock,
   getMoyskladCustomerOrderStatus,
   getMoyskladCustomerOrderStates,
   moyskladIsConfigured,
   MoyskladError,
+  setMoyskladCustomerOrderState,
 } from "@/lib/moysklad";
 
 const STOCK_REFRESH_MS = 30_000;
 const ORDER_STATUS_REFRESH_MS = 60_000;
+const OLD_ORDER_STATUS_REFRESH_MS = 15 * 60_000;
+const PENDING_ORDER_AUTO_CANCEL_MS = 6 * 60 * 60_000;
+const AUTO_CANCEL_RETRY_MS = 15 * 60_000;
 const ORDER_STATES_REFRESH_MS = 5 * 60_000;
 const JOB_LEASE_MS = 90_000;
 const LOOP_INTERVAL_MS = 5_000;
 const MAX_ORDERS_PER_SYNC = 10;
-const MAX_PARALLEL_STATUS_REQUESTS = 4;
 const CANCELLED_STATUS_NAMES = ["Отменен", "Отклонен", "Удален", "Возврат"];
 
-type SyncJobId = "stock" | "order-statuses" | "order-states";
+type SyncJobId = "stock" | "order-statuses" | "order-expiration" | "order-states";
 type OrderState = Awaited<ReturnType<typeof getMoyskladCustomerOrderStates>>[number];
 
 const globalForSync = globalThis as typeof globalThis & {
@@ -116,14 +120,28 @@ function wasCancelled(name: string, type: string | null) {
 }
 
 async function refreshPendingOrderStatuses() {
-  const cutoff = new Date(Date.now() - ORDER_STATUS_REFRESH_MS);
+  const now = Date.now();
+  const autoCancelBefore = new Date(now - PENDING_ORDER_AUTO_CANCEL_MS);
+  const recentCheckBefore = new Date(now - ORDER_STATUS_REFRESH_MS);
+  const oldCheckBefore = new Date(now - OLD_ORDER_STATUS_REFRESH_MS);
   const orders = await prisma.order.findMany({
     where: {
       status: "PENDING",
-      moyskladOrderId: { not: null },
       OR: [
-        { moyskladStatusCheckedAt: null },
-        { moyskladStatusCheckedAt: { lte: cutoff } },
+        {
+          createdAt: { gt: autoCancelBefore },
+          OR: [
+            { moyskladStatusCheckedAt: null },
+            { moyskladStatusCheckedAt: { lte: recentCheckBefore } },
+          ],
+        },
+        {
+          createdAt: { lte: autoCancelBefore },
+          OR: [
+            { moyskladStatusCheckedAt: null },
+            { moyskladStatusCheckedAt: { lte: oldCheckBefore } },
+          ],
+        },
       ],
     },
     orderBy: [
@@ -135,31 +153,129 @@ async function refreshPendingOrderStatuses() {
     select: { id: true, moyskladOrderId: true },
   });
 
-  for (let index = 0; index < orders.length; index += MAX_PARALLEL_STATUS_REQUESTS) {
-    const batch = orders.slice(index, index + MAX_PARALLEL_STATUS_REQUESTS);
-    const results = await Promise.allSettled(
-      batch.map(async (order) => {
-        if (!order.moyskladOrderId) return;
-        const externalStatus = await getMoyskladCustomerOrderStatus(order.moyskladOrderId);
-        const cancelled = wasCancelled(externalStatus.name, externalStatus.type);
-        await prisma.order.updateMany({
-          where: {
-            id: order.id,
-            status: "PENDING",
-            moyskladOrderId: order.moyskladOrderId,
-          },
+  for (const order of orders) {
+    if (!order.moyskladOrderId) continue;
+    const externalStatus = await getMoyskladCustomerOrderStatus(order.moyskladOrderId);
+    const cancelled = wasCancelled(externalStatus.name, externalStatus.type);
+    await prisma.order.updateMany({
+      where: { id: order.id, status: "PENDING", moyskladOrderId: order.moyskladOrderId },
+      data: {
+        moyskladStatus: externalStatus.name,
+        moyskladStatusType: externalStatus.type,
+        moyskladStatusCheckedAt: new Date(),
+        ...(cancelled ? { status: "REJECTED" as const } : {}),
+      },
+    });
+  }
+}
+
+async function autoCancelExpiredOrders() {
+  const now = Date.now();
+  const cutoff = new Date(now - PENDING_ORDER_AUTO_CANCEL_MS);
+  const retryBefore = new Date(now - AUTO_CANCEL_RETRY_MS);
+  const orders = await prisma.order.findMany({
+    where: {
+      status: "PENDING",
+      createdAt: { lte: cutoff },
+      OR: [
+        { moyskladAutoCancelAttemptedAt: null },
+        { moyskladAutoCancelAttemptedAt: { lte: retryBefore } },
+      ],
+    },
+    orderBy: [
+      { moyskladAutoCancelAttemptedAt: { sort: "asc", nulls: "first" } },
+      { createdAt: "asc" },
+      { id: "asc" },
+    ],
+    take: MAX_ORDERS_PER_SYNC,
+    select: { id: true },
+  });
+
+  let firstFailure: unknown = null;
+  for (const order of orders) {
+    try {
+      await prisma.$transaction(async (tx) => {
+        await lockMoyskladOrderMutation(tx, order.id);
+        const current = await tx.order.findUnique({
+          where: { id: order.id },
+          select: { id: true, status: true, createdAt: true, moyskladOrderId: true },
+        });
+        if (!current || current.status !== "PENDING" || current.createdAt > cutoff) return;
+        const attemptedAt = new Date();
+
+        if (!current.moyskladOrderId) {
+          await tx.order.update({
+            where: { id: current.id },
+            data: {
+              status: "REJECTED",
+              moyskladSyncRequired: false,
+              moyskladAutoCancelAttemptedAt: attemptedAt,
+            },
+          });
+          return;
+        }
+
+        const externalStatus = await getMoyskladCustomerOrderStatus(current.moyskladOrderId);
+        if (externalStatus.name === "Удален") {
+          await tx.order.update({
+            where: { id: current.id },
+            data: {
+              status: "REJECTED",
+              moyskladStatus: externalStatus.name,
+              moyskladStatusType: externalStatus.type,
+              moyskladStatusCheckedAt: attemptedAt,
+              moyskladAutoCancelAttemptedAt: attemptedAt,
+            },
+          });
+          return;
+        }
+
+        const states = await getCachedMoyskladCustomerOrderStates();
+        const unsuccessfulState = wasCancelled(externalStatus.name, externalStatus.type)
+          ? states?.find((state) => state.name === externalStatus.name && state.stateType === "Unsuccessful") ??
+            states?.find((state) => state.stateType === "Unsuccessful")
+          : states?.find((state) => state.stateType === "Unsuccessful");
+        if (!unsuccessfulState) {
+          await tx.order.update({
+            where: { id: current.id },
+            data: {
+              moyskladStatus: externalStatus.name,
+              moyskladStatusType: externalStatus.type,
+              moyskladStatusCheckedAt: attemptedAt,
+              moyskladAutoCancelAttemptedAt: attemptedAt,
+            },
+          });
+          return;
+        }
+
+        const cancelledStatus = await setMoyskladCustomerOrderState(
+          current.moyskladOrderId,
+          unsuccessfulState.id,
+          true,
+        );
+        await tx.order.update({
+          where: { id: current.id },
           data: {
-            moyskladStatus: externalStatus.name,
-            moyskladStatusType: externalStatus.type,
+            status: "REJECTED",
+            moyskladStatus: cancelledStatus.name,
+            moyskladStatusType: cancelledStatus.type,
             moyskladStatusCheckedAt: new Date(),
-            ...(cancelled ? { status: "REJECTED" as const } : {}),
+            moyskladAutoCancelAttemptedAt: attemptedAt,
           },
         });
-      }),
-    );
-    const failure = results.find((result) => result.status === "rejected");
-    if (failure?.status === "rejected") throw failure.reason;
+      }, { maxWait: 10_000, timeout: 90_000 });
+    } catch (error) {
+      firstFailure ??= error;
+      await prisma.order.updateMany({
+        where: { id: order.id, status: "PENDING" },
+        data: { moyskladAutoCancelAttemptedAt: new Date() },
+      }).catch(() => undefined);
+      if (!(error instanceof MoyskladError && error.suppressed)) {
+        console.error(`Не удалось автоматически отменить заказ ${order.id}.`, error);
+      }
+    }
   }
+  if (firstFailure) throw firstFailure;
 }
 
 async function refreshOrderStates(): Promise<OrderState[]> {
@@ -196,6 +312,7 @@ export async function runMoyskladSyncCycle() {
   await Promise.allSettled([
     runJob("stock", STOCK_REFRESH_MS, refreshStockSnapshot),
     runJob("order-statuses", ORDER_STATUS_REFRESH_MS, refreshPendingOrderStatuses),
+    runJob("order-expiration", ORDER_STATUS_REFRESH_MS, autoCancelExpiredOrders),
     runJob("order-states", ORDER_STATES_REFRESH_MS, refreshOrderStates),
   ]);
 }

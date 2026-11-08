@@ -27,6 +27,7 @@ type MoyskladHealth = {
     error: string | null;
   };
   orderStatuses: { error: string | null };
+  orderExpiration: { error: string | null };
   api: {
     pausedUntil: string | null;
     lastStatus: number | null;
@@ -185,6 +186,11 @@ export default function AdminPanel({
           health.orderStatuses !== null &&
           "error" in health.orderStatuses &&
           (typeof health.orderStatuses.error === "string" || health.orderStatuses.error === null) &&
+          "orderExpiration" in health &&
+          typeof health.orderExpiration === "object" &&
+          health.orderExpiration !== null &&
+          "error" in health.orderExpiration &&
+          (typeof health.orderExpiration.error === "string" || health.orderExpiration.error === null) &&
           "api" in health &&
           typeof health.api === "object" &&
           health.api !== null &&
@@ -447,12 +453,13 @@ export default function AdminPanel({
           <span>
             Остатки обновлены {moyskladHealth.stock.ageSeconds ?? 0} сек. назад.
             {moyskladHealth.orderStatuses.error ? " Статусы заказов обновить не удалось." : ""}
+            {moyskladHealth.orderExpiration.error ? " Автоотмена старых заказов работает с ошибкой." : ""}
           </span>
         ) : moyskladHealth?.status === "not_configured" ? (
           <span>Интеграция не настроена.</span>
         ) : moyskladHealth?.status === "problem" ? (
           <span>
-            Синхронизация требует внимания: {moyskladHealth.api.message ?? moyskladHealth.stock.error ?? moyskladHealth.orderStatuses.error ?? "остатки устарели или ещё не загружены"}
+            Синхронизация требует внимания: {moyskladHealth.api.message ?? moyskladHealth.stock.error ?? moyskladHealth.orderStatuses.error ?? moyskladHealth.orderExpiration.error ?? "остатки устарели или ещё не загружены"}
             {moyskladHealth.stock.ageSeconds !== null && ` (снимок ${moyskladHealth.stock.ageSeconds} сек. назад)`}
             {moyskladHealth.api.lastStatus && ` · HTTP ${moyskladHealth.api.lastStatus}`}
             {moyskladHealth.api.lastCode && ` · код ${moyskladHealth.api.lastCode}`}
