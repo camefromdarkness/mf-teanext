@@ -589,6 +589,7 @@ export default function AdminPanel({
           setOrderSyncFilter={(value) => { setOrderSyncFilter(value); void loadOrders(1, { status: orderStatusFilter, sync: value, q: orderSearch }); }}
           setOrderSearch={setOrderSearch}
           applyOrderSearch={() => void loadOrders(1, { status: orderStatusFilter, sync: orderSyncFilter, q: orderSearch.trim() })}
+          resetOrderFilters={() => { setOrderStatusFilter("all"); setOrderSyncFilter("all"); setOrderSearch(""); void loadOrders(1, { status: "all", sync: "all", q: "" }); }}
         />
       ) : (
         <AdminUsersPanel role={role} currentUserId={currentUserId} />
