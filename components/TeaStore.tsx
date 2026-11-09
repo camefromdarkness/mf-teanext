@@ -66,7 +66,7 @@ function parseCart(snapshot: string, teas: Tea[]): CartLine[] {
       return [];
     }
 
-    const tea = currentTeas.find((item) => item.id === id);
+    const tea = teas.find((item) => item.id === id);
     const availableStock = tea?.availableStock;
     if (typeof availableStock === "number" && Number.isFinite(availableStock)) {
       const cappedQuantity = Math.min(
@@ -292,7 +292,7 @@ export default function TeaStore({
         onClose={() => setCartOpen(false)}
         onOpenTea={openTea}
         onQuantityChange={(id, quantity) => {
-            const tea = teas.find((item) => item.id === id);
+            const tea = currentTeas.find((item) => item.id === id);
             if (!tea) return;
             const maximumQuantity =
               tea.availableStock === null || tea.availableStock === undefined
