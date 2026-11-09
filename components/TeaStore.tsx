@@ -269,7 +269,7 @@ export default function TeaStore({
       </main>
       <Footer />
       <TeaModal
-        tea={selectedTea}
+        tea={selectedTea ? currentTeas.find((item) => item.id === selectedTea.id) ?? selectedTea : null}
         slide={activeSlide}
         quantity={
           cart.find((item) => item.id === selectedTea?.id)?.quantity ?? 0
@@ -298,7 +298,7 @@ export default function TeaStore({
               tea.availableStock === null || tea.availableStock === undefined
                 ? 0
                 : Math.max(0, Math.floor(tea.availableStock));
-            updateCart(teas, (current) => {
+            updateCart(currentTeas, (current) => {
               const existing = current.find((item) => item.id === id);
               if (quantity <= 0) {
                 return current.filter((item) => item.id !== id);
