@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
 import { getTeas } from "@/lib/teas";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
 export async function GET() {
   try {
     const teas = await getTeas();
