@@ -109,7 +109,11 @@ export default function TeaStore({
   const [activeSlide, setActiveSlide] = useState(0);
   useEffect(() => {
     let active = true;
+    let refreshing = false;
+    let interval: number | undefined;
     const refreshStock = async () => {
+      if (!active || document.hidden || refreshing) return;
+      refreshing = true;
       try {
         const response = await fetch("/api/stock", { cache: "no-store" });
         if (!response.ok) return;
@@ -137,13 +141,25 @@ export default function TeaStore({
         ));
       } catch (error) {
         console.error("Не удалось обновить остатки товаров.", error);
+      } finally {
+        refreshing = false;
       }
     };
-    void refreshStock();
-    const interval = window.setInterval(() => void refreshStock(), 3_000);
+    const syncPolling = () => {
+      if (interval !== undefined) {
+        window.clearInterval(interval);
+        interval = undefined;
+      }
+      if (document.hidden) return;
+      void refreshStock();
+      interval = window.setInterval(() => void refreshStock(), 10_000);
+    };
+    syncPolling();
+    document.addEventListener("visibilitychange", syncPolling);
     return () => {
       active = false;
-      window.clearInterval(interval);
+      if (interval !== undefined) window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", syncPolling);
     };
   }, []);
   const cartSnapshot = useSyncExternalStore(
