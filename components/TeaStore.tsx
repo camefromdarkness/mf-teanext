@@ -154,7 +154,7 @@ export default function TeaStore({
   const cart = useMemo(() => parseCart(cartSnapshot, currentTeas), [cartSnapshot, currentTeas]);
   const types = useMemo(
     () => ["all", ...new Set(currentTeas.map((tea) => tea.type))],
-    [teas],
+    [currentTeas],
   );
   const filteredTeas = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("ru");
