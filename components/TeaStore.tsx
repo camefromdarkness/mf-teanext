@@ -66,7 +66,7 @@ function parseCart(snapshot: string, teas: Tea[]): CartLine[] {
       return [];
     }
 
-    const tea = teas.find((item) => item.id === id);
+    const tea = currentTeas.find((item) => item.id === id);
     const availableStock = tea?.availableStock;
     if (typeof availableStock === "number" && Number.isFinite(availableStock)) {
       const cappedQuantity = Math.min(
@@ -100,25 +100,65 @@ export default function TeaStore({
   teas: Tea[];
   autoCancelHours: number;
 }) {
+  const [currentTeas, setCurrentTeas] = useState(teas);
   const [search, setSearch] = useState("");
   const [activeType, setActiveType] = useState("all");
   const [cartOpen, setCartOpen] = useState(false);
   const [selectedTea, setSelectedTea] = useState<Tea | null>(null);
   const [teaClosing, setTeaClosing] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
+  useEffect(() => {
+    let active = true;
+    const refreshStock = async () => {
+      try {
+        const response = await fetch("/api/stock", { cache: "no-store" });
+        if (!response.ok) return;
+        const payload: unknown = await response.json();
+        if (
+          typeof payload !== "object" || payload === null ||
+          !("stocks" in payload) || !Array.isArray(payload.stocks)
+        ) return;
+        const stockByTeaId = new Map<number, number | null>();
+        for (const entry of payload.stocks) {
+          if (
+            typeof entry === "object" && entry !== null &&
+            "id" in entry && typeof entry.id === "number" &&
+            "availableStock" in entry &&
+            (typeof entry.availableStock === "number" || entry.availableStock === null)
+          ) {
+            stockByTeaId.set(entry.id, entry.availableStock);
+          }
+        }
+        if (!active) return;
+        setCurrentTeas((current) => current.map((tea) =>
+          stockByTeaId.has(tea.id)
+            ? { ...tea, availableStock: stockByTeaId.get(tea.id) ?? null }
+            : tea,
+        ));
+      } catch (error) {
+        console.error("Не удалось обновить остатки товаров.", error);
+      }
+    };
+    void refreshStock();
+    const interval = window.setInterval(() => void refreshStock(), 3_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
   const cartSnapshot = useSyncExternalStore(
     subscribeToCart,
     getCartSnapshot,
     () => "[]",
   );
-  const cart = useMemo(() => parseCart(cartSnapshot, teas), [cartSnapshot, teas]);
+  const cart = useMemo(() => parseCart(cartSnapshot, currentTeas), [cartSnapshot, currentTeas]);
   const types = useMemo(
-    () => ["all", ...new Set(teas.map((tea) => tea.type))],
-    [teas],
+    () => ["all", ...new Set(currentTeas.map((tea) => tea.type))],
+    [currentTeas],
   );
   const filteredTeas = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("ru");
-    return teas.filter((tea) => {
+    return currentTeas.filter((tea) => {
       const matchesType = activeType === "all" || tea.type === activeType;
       const matchesSearch =
         !query ||
@@ -127,9 +167,9 @@ export default function TeaStore({
           .includes(query);
       return matchesType && matchesSearch;
     });
-  }, [activeType, search, teas]);
+  }, [activeType, search, currentTeas]);
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
-  const linkedTeas = teas.filter((tea) => tea.moyskladAssortmentId);
+  const linkedTeas = currentTeas.filter((tea) => tea.moyskladAssortmentId);
   const hasFreshStockData = linkedTeas.some((tea) => typeof tea.availableStock === "number");
   const stockUnavailable = linkedTeas.length > 0 && !hasFreshStockData;
 
@@ -150,7 +190,7 @@ export default function TeaStore({
   }, [cartOpen, selectedTea, teaClosing]);
 
   const changeQuantity = useCallback((tea: Tea, difference: number) => {
-    updateCart(teas, (current) => {
+    updateCart(currentTeas, (current) => {
       const existing = current.find((item) => item.id === tea.id);
       if (!existing && difference < 1) return current;
       const maximumQuantity =
@@ -168,7 +208,7 @@ export default function TeaStore({
         item.id === tea.id ? { ...item, quantity } : item,
       );
     });
-  }, [teas]);
+  }, [currentTeas]);
 
   function openTea(tea: Tea) {
     setSelectedTea(tea);
@@ -229,7 +269,7 @@ export default function TeaStore({
       </main>
       <Footer />
       <TeaModal
-        tea={selectedTea}
+        tea={selectedTea ? currentTeas.find((item) => item.id === selectedTea.id) ?? selectedTea : null}
         slide={activeSlide}
         quantity={
           cart.find((item) => item.id === selectedTea?.id)?.quantity ?? 0
@@ -247,7 +287,7 @@ export default function TeaStore({
       <CartModal
         open={cartOpen}
         cart={cart}
-        teas={teas}
+        teas={currentTeas}
         autoCancelHours={autoCancelHours}
         onClose={() => setCartOpen(false)}
         onOpenTea={openTea}
@@ -258,7 +298,7 @@ export default function TeaStore({
               tea.availableStock === null || tea.availableStock === undefined
                 ? 0
                 : Math.max(0, Math.floor(tea.availableStock));
-            updateCart(teas, (current) => {
+            updateCart(currentTeas, (current) => {
               const existing = current.find((item) => item.id === id);
               if (quantity <= 0) {
                 return current.filter((item) => item.id !== id);
@@ -277,7 +317,7 @@ export default function TeaStore({
                 : [...current, { id, quantity }];
             });
           }}
-        onOrderCreated={() => updateCart(teas, () => [])}
+        onOrderCreated={() => updateCart(currentTeas, () => [])}
         />
     </>
   );
