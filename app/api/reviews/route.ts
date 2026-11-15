@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   const rawTeaId = params.get("teaId");
   const rawLimit = params.get("limit") ?? "30";
   const limit = Number(rawLimit);
-  if (!/^[1-9]\d*$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit > 100) {
+  if (!/^[1-9]\\d*$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit > 100) {
     return NextResponse.json({ error: "Некорректный лимит." }, { status: 400 });
   }
   const teaId = rawTeaId === null ? undefined : Number(rawTeaId);
