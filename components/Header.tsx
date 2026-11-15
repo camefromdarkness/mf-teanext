@@ -38,6 +38,7 @@ export default function Header({ cartCount, onOpenCart }: HeaderProps) {
         />
         <span className="brand-name">MOON FLOWER</span>
       </a>
+      <Link className="reviews-nav-link" href="/reviews">Отзывы</Link>
       <Link className="account-link" href="/account" aria-label="Личный кабинет">
         <svg
           viewBox="0 0 24 24"

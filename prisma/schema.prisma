@@ -20,6 +20,12 @@ enum OrderStatus {
   REJECTED
 }
 
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model User {
   id            String    @id @default(cuid())
   publicId      String    @unique @default(uuid()) @db.Uuid
@@ -32,6 +38,7 @@ model User {
   accounts      Account[]
   sessions      Session[]
   orders        Order[]
+  reviews       Review[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -84,6 +91,7 @@ model Tea {
   isActive             Boolean    @default(true)
   sortOrder            Int        @default(0)
   images               TeaImage[]
+  reviews              Review[]
   createdAt            DateTime   @default(now())
   updatedAt            DateTime   @updatedAt
 
@@ -138,6 +146,7 @@ model OrderItem {
   quantity             Int
   unitPrice            Int
   order                Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  review               Review?
 
   @@index([orderId])
 }
@@ -194,4 +203,28 @@ model MoyskladSyncTask {
   lastError     String?   @db.VarChar(255)
   payload       Json?
   updatedAt     DateTime  @updatedAt
+}
+
+model Review {
+  id                    String       @id @default(cuid())
+  orderItemId           String       @unique
+  teaId                 Int
+  userId                String
+  rating                Int
+  text                  String       @db.VarChar(2000)
+  authorName            String       @db.VarChar(80)
+  status                ReviewStatus @default(PENDING)
+  publicationConsentAt  DateTime
+  publishedAt           DateTime?
+  moderatedAt           DateTime?
+  moderatedById         String?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  orderItem             OrderItem    @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  tea                   Tea          @relation(fields: [teaId], references: [id], onDelete: Cascade)
+  user                  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, publishedAt])
+  @@index([teaId, status, publishedAt])
+  @@index([userId, createdAt])
 }

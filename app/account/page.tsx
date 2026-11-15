@@ -9,6 +9,7 @@ import AccountProfileForm from "@/components/AccountProfileForm";
 import SignOutButton from "@/components/SignOutButton";
 import { prisma } from "@/lib/prisma";
 import { getMoyskladOrderAutoCancelHours } from "@/lib/order-policy";
+import ReviewForm from "@/components/ReviewForm";
 
 export const metadata = {
   title: "Личный кабинет",
@@ -44,7 +45,7 @@ async function AccountContent() {
       orders: {
         orderBy: { createdAt: "desc" },
         take: 30,
-        include: { items: true },
+        include: { items: { include: { review: true } } },
       },
     },
   });
@@ -184,6 +185,17 @@ async function AccountContent() {
                         <p className="account-order-total">
                           Итого: {order.total.toLocaleString("ru-RU")} ₽
                         </p>
+                        {order.status === "PAID" && !isMoyskladUnsuccessful && (
+                          <div className="account-order-reviews">
+                            {order.items.map((item) => item.review ? (
+                              <p className="account-order-note" key={item.id}>
+                                Отзыв на «{item.teaName}»: {item.review.status === "PENDING" ? "на модерации" : item.review.status === "APPROVED" ? "опубликован" : "не опубликован"}.
+                              </p>
+                            ) : item.teaId !== null ? (
+                              <ReviewForm key={item.id} orderItemId={item.id} teaName={item.teaName} authorName={profile.name ?? ""} />
+                            ) : null)}
+                          </div>
+                        )}
                         {isMoyskladUnsuccessful ||
                         order.status === "REJECTED" ? (
                           <p className="account-order-note">

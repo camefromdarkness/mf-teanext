@@ -28,11 +28,31 @@ export default function TeaModal({
   onIncrease,
 }: TeaModalProps) {
   const [active, setActive] = useState(false);
+  const [reviews, setReviews] = useState<{ id: string; rating: number; text: string; authorName: string }[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
   const modalRef = useRef<HTMLElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const pullingDown = useRef(false);
   const imageTouchStart = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (!tea) {
+      setReviews([]);
+      return;
+    }
+    let current = true;
+    setReviewsLoading(true);
+    fetch(`/api/reviews?teaId=${tea.id}&limit=5`, { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Не удалось загрузить отзывы.");
+        const data: unknown = await response.json();
+        if (current && Array.isArray(data)) setReviews(data as { id: string; rating: number; text: string; authorName: string }[]);
+      })
+      .catch((error) => console.error("Не удалось загрузить отзывы о чае.", error))
+      .finally(() => { if (current) setReviewsLoading(false); });
+    return () => { current = false; };
+  }, [tea?.id]);
 
   useEffect(() => {
     if (!tea) return;
@@ -249,6 +269,18 @@ export default function TeaModal({
         </div>
         <div className="modal-content">
           <p className="description">{tea.description}</p>
+          <section className="tea-reviews" aria-label="Отзывы о товаре">
+            <h4>Отзывы покупателей</h4>
+            {reviewsLoading ? <p className="tea-reviews-empty">Загружаем отзывы…</p> : reviews.length === 0 ? (
+              <p className="tea-reviews-empty">Пока нет опубликованных отзывов об этом чае.</p>
+            ) : reviews.map((review) => (
+              <article className="tea-review" key={review.id}>
+                <div><strong>{review.authorName}</strong><span>{"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}</span></div>
+                <p>{review.text}</p>
+              </article>
+            ))}
+            <a className="tea-reviews-all" href="/reviews">Все отзывы</a>
+          </section>
           <div className="details">
             <h4>Характеристики</h4>
             <ul>

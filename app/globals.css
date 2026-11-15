@@ -2411,3 +2411,30 @@
     }
     .cart-profile-fields a,
     .cart-profile-message a { color: #d6bd7f; }
+
+
+/* Customer reviews */
+.review-form{display:grid;gap:12px;margin-top:14px;padding:16px;border:1px solid #292929;border-radius:7px;background:#090909}
+.review-form label{display:grid;gap:6px;color:#bbb;font-size:.82rem}
+.review-form input,.review-form select,.review-form textarea{width:100%;padding:10px;border:1px solid #393939;border-radius:4px;background:#101010;color:#eee;font:inherit}
+.review-form .review-consent{display:flex;align-items:flex-start;gap:8px;line-height:1.5}
+.review-form .review-consent input{width:auto;margin-top:3px}
+.review-form button{padding:10px 14px;border:0;border-radius:4px;background:#d6bd7f;color:#111;font-weight:600;cursor:pointer}
+.review-form button:disabled{opacity:.55;cursor:not-allowed}
+.review-form-message{color:#d6bd7f;font-size:.84rem}
+.account-order-reviews{display:grid;gap:10px;margin-top:14px}
+
+
+.reviews-nav-link{position:absolute;top:20px;right:136px;display:inline-flex;align-items:center;padding:9px 12px;border:1px solid #262626;border-radius:999px;color:#c9c9c9;font-size:.8rem;text-decoration:none;transition:color .2s ease,border-color .2s ease}
+.reviews-nav-link:hover{color:#d6bd7f;border-color:#d6bd7f}
+@media(max-width:560px){.reviews-nav-link{top:72px;right:20px}.account-link{top:20px;right:20px}}
+
+
+.tea-reviews{display:grid;gap:12px;margin-top:24px;padding-top:18px;border-top:1px solid #292929}
+.tea-reviews h4{color:#eee;font-size:1rem;font-weight:500}
+.tea-reviews-empty{color:#888;font-size:.82rem}
+.tea-review{display:grid;gap:7px;padding:12px;border:1px solid #242424;border-radius:5px;background:#090909}
+.tea-review>div{display:flex;justify-content:space-between;gap:10px;color:#ccc;font-size:.8rem}
+.tea-review>div span{color:#d6bd7f;letter-spacing:1px}
+.tea-review p{color:#bbb;font-size:.82rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.tea-reviews-all{justify-self:start;color:#d6bd7f;font-size:.82rem;text-underline-offset:3px}
