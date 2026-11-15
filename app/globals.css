@@ -2423,3 +2423,8 @@
 .review-form button:disabled{opacity:.55;cursor:not-allowed}
 .review-form-message{color:#d6bd7f;font-size:.84rem}
 .account-order-reviews{display:grid;gap:10px;margin-top:14px}
+
+
+.reviews-nav-link{position:absolute;top:20px;right:136px;display:inline-flex;align-items:center;padding:9px 12px;border:1px solid #262626;border-radius:999px;color:#c9c9c9;font-size:.8rem;text-decoration:none;transition:color .2s ease,border-color .2s ease}
+.reviews-nav-link:hover{color:#d6bd7f;border-color:#d6bd7f}
+@media(max-width:560px){.reviews-nav-link{top:72px;right:20px}.account-link{top:20px;right:20px}}
