@@ -34,5 +34,6 @@ export async function getSaleBannerSettings(): Promise<SaleBannerSettings> {
     background: settings.background,
     textColor: settings.textColor,
     accentColor: settings.accentColor,
+    isVisible: settings.isVisible,
   };
 }
