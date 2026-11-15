@@ -86,7 +86,7 @@
         min-width: max-content;
         transform: translate3d(0, 0, 0);
         will-change: transform;
-        animation: sale-marquee-scroll 18s linear infinite;
+        animation: sale-marquee-scroll 60s linear infinite;
     }
 
     .sale-marquee-group {
