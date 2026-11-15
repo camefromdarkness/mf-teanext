@@ -21,6 +21,7 @@ const defaults: Settings = {
   background: "#100c17",
   textColor: "#ffffff",
   accentColor: "#d6bd7f",
+  isVisible: true,
 };
 
 const fields: { key: keyof Pick<Settings, "title" | "marqueeSale" | "marqueeEvent" | "subtitle">; label: string; max: number }[] = [
