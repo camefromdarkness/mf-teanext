@@ -2411,3 +2411,15 @@
     }
     .cart-profile-fields a,
     .cart-profile-message a { color: #d6bd7f; }
+
+
+/* Customer reviews */
+.review-form{display:grid;gap:12px;margin-top:14px;padding:16px;border:1px solid #292929;border-radius:7px;background:#090909}
+.review-form label{display:grid;gap:6px;color:#bbb;font-size:.82rem}
+.review-form input,.review-form select,.review-form textarea{width:100%;padding:10px;border:1px solid #393939;border-radius:4px;background:#101010;color:#eee;font:inherit}
+.review-form .review-consent{display:flex;align-items:flex-start;gap:8px;line-height:1.5}
+.review-form .review-consent input{width:auto;margin-top:3px}
+.review-form button{padding:10px 14px;border:0;border-radius:4px;background:#d6bd7f;color:#111;font-weight:600;cursor:pointer}
+.review-form button:disabled{opacity:.55;cursor:not-allowed}
+.review-form-message{color:#d6bd7f;font-size:.84rem}
+.account-order-reviews{display:grid;gap:10px;margin-top:14px}
