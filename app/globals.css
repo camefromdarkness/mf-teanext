@@ -81,16 +81,20 @@
 
     .sale-marquee-track {
         display: flex;
+        flex-wrap: nowrap;
         width: max-content;
-        animation: sale-marquee-scroll 18s linear infinite;
+        min-width: max-content;
+        transform: translate3d(0, 0, 0);
+        will-change: transform;
+        animation: sale-marquee-scroll 24s linear infinite;
     }
 
     .sale-marquee-group {
         display: flex;
-        flex-shrink: 0;
+        flex: 0 0 auto;
         align-items: center;
         gap: 24px;
-        padding-right: 24px;
+        padding: 0 24px;
         font-size: clamp(0.95em, 2.4vw, 1.35em);
         font-weight: 600;
         letter-spacing: 1.5px;
@@ -126,7 +130,8 @@
     }
 
     @keyframes sale-marquee-scroll {
-        to { transform: translateX(-50%); }
+        from { transform: translate3d(0, 0, 0); }
+        to { transform: translate3d(-50%, 0, 0); }
     }
 
     @keyframes sale-marquee-glow {
