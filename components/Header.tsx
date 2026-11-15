@@ -81,7 +81,7 @@ export default function Header({ cartCount, onOpenCart, saleBanner }: HeaderProp
           </div>
         </div>
         <p>{saleBanner.subtitle}</p>
-      </section>
+      </section>}
       <button
         type="button"
         className={`cart-icon${cartCount > 0 ? " is-visible" : ""}`}
