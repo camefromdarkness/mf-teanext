@@ -36,7 +36,7 @@ function parseSettings(value: unknown) {
 export async function GET() {
   try {
     const settings = await prisma.saleBannerSettings.findUnique({ where: { id: "main" } });
-    return NextResponse.json(settings ?? { id: "main", ...DEFAULT_SALE_BANNER }, {
+    return NextResponse.json(settings ?? { id: "main", ...DEFAULT_SALE_BANNER, isVisible: true }, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
