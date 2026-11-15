@@ -20,6 +20,7 @@ export const DEFAULT_SALE_BANNER: SaleBannerSettings = {
   background: "#100c17",
   textColor: "#ffffff",
   accentColor: "#d6bd7f",
+  isVisible: true,
 };
 
 export async function getSaleBannerSettings(): Promise<SaleBannerSettings> {
