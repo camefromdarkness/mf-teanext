@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-type SaleBannerSettings = { title: string; marqueeSale: string; marqueeEvent: string; subtitle: string; background: string; textColor: string; accentColor: string };
+type SaleBannerSettings = { title: string; marqueeSale: string; marqueeEvent: string; subtitle: string; background: string; textColor: string; accentColor: string; isVisible: boolean };
 
 type HeaderProps = {
   cartCount: number;
