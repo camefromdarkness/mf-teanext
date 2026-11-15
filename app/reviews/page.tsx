@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import "./reviews.css";
 
 export const metadata: Metadata = { title: "Отзывы покупателей", description: "Отзывы покупателей MOON FLOWER о китайском чае." };
 
