@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { getTeas } from "@/lib/teas";
 
 export async function GET() {
+  await connection();
   try {
     const teas = await getTeas();
     return NextResponse.json(
