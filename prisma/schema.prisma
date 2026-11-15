@@ -206,5 +206,6 @@ model SaleBannerSettings {
   background     String   @default("#000000") @db.VarChar(7)
   textColor      String   @default("#ffffff") @db.VarChar(7)
   accentColor    String   @default("#d6bd7f") @db.VarChar(7)
+  isVisible      Boolean  @default(true)
   updatedAt      DateTime @updatedAt
 }
