@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { signOut } from "next-auth/react";
 import AdminUsersPanel from "@/components/AdminUsersPanel";
+import ReviewsModeration from "@/components/ReviewsModeration";
 import AdminActionDialogs from "@/components/admin/AdminActionDialogs";
 import AdminOrdersPanel from "@/components/admin/AdminOrdersPanel";
 import AdminTeaEditor from "@/components/admin/AdminTeaEditor";
@@ -138,7 +139,7 @@ export default function AdminPanel({
     addImageFromLibrary,
     deleteLibraryImage,
   } = catalog;
-  const [activeTab, setActiveTab] = useState<"catalog" | "orders" | "users">(
+  const [activeTab, setActiveTab] = useState<"catalog" | "orders" | "reviews" | "users">(
     "catalog",
   );
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -503,6 +504,17 @@ export default function AdminPanel({
         >
           Заказы
         </button>
+        <button
+          type="button"
+          role="tab"
+          id="admin-reviews-tab"
+          aria-controls="admin-reviews-panel"
+          aria-selected={activeTab === "reviews"}
+          className={activeTab === "reviews" ? "active" : ""}
+          onClick={() => setActiveTab("reviews")}
+        >
+          Отзывы
+        </button>
         {canManageUsers && (
           <button
             type="button"
@@ -591,6 +603,10 @@ export default function AdminPanel({
           applyOrderSearch={() => void loadOrders(1, { status: orderStatusFilter, sync: orderSyncFilter, q: orderSearch.trim() })}
           resetOrderFilters={() => { setOrderStatusFilter("all"); setOrderSyncFilter("all"); setOrderSearch(""); void loadOrders(1, { status: "all", sync: "all", q: "" }); }}
         />
+      ) : activeTab === "reviews" ? (
+        <div role="tabpanel" id="admin-reviews-panel" aria-labelledby="admin-reviews-tab">
+          <ReviewsModeration />
+        </div>
       ) : (
         <AdminUsersPanel role={role} currentUserId={currentUserId} />
       )}
