@@ -29,6 +29,7 @@ function parseSettings(value: unknown) {
     background: input.background as string,
     textColor: input.textColor as string,
     accentColor: input.accentColor as string,
+    isVisible: typeof input.isVisible === "boolean" ? input.isVisible : true,
   };
 }
 
