@@ -64,18 +64,20 @@ export default function Header({ cartCount, onOpenCart, saleBanner }: HeaderProp
         <h1 className="sale-announcement-title">{saleBanner.title}</h1>
         <div className="sale-marquee" aria-hidden="true">
           <div className="sale-marquee-track">
-            {Array.from({ length: 8 }, (_, group) => group).map((group) => (
+            {[0, 1].map((group) => (
               <div
                 className="sale-marquee-group"
-                aria-hidden={group > 0 ? true : undefined}
+                aria-hidden={group === 1 ? true : undefined}
                 key={group}
               >
-                <span className="sale-marquee-sale">{saleBanner.marqueeSale}</span>
-                <span className="sale-marquee-separator">✦</span>
-                <span className="sale-marquee-black-friday">
-                  {saleBanner.marqueeEvent}
-                </span>
-                <span className="sale-marquee-separator">✦</span>
+                {[0, 1, 2].map((item) => (
+                  <span className="sale-marquee-item" key={item}>
+                    <span className="sale-marquee-sale">{saleBanner.marqueeSale}</span>
+                    <span className="sale-marquee-separator">✦</span>
+                    <span className="sale-marquee-black-friday">{saleBanner.marqueeEvent}</span>
+                    <span className="sale-marquee-separator">✦</span>
+                  </span>
+                ))}
               </div>
             ))}
           </div>
