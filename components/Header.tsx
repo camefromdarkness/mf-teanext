@@ -67,7 +67,7 @@ export default function Header({ cartCount, onOpenCart, saleBanner }: HeaderProp
             {Array.from({ length: 8 }, (_, group) => group).map((group) => (
               <div
                 className="sale-marquee-group"
-                aria-hidden={group === 1 ? true : undefined}
+                aria-hidden={group > 0 ? true : undefined}
                 key={group}
               >
                 <span className="sale-marquee-sale">{saleBanner.marqueeSale}</span>
