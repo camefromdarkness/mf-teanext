@@ -74,6 +74,7 @@ export default function AdminBannerEditor() {
         title: result.title, marqueeSale: result.marqueeSale, marqueeEvent: result.marqueeEvent,
         subtitle: result.subtitle, background: result.background, textColor: result.textColor,
         accentColor: result.accentColor,
+        isVisible: result.isVisible !== false,
       });
       setNotice("Настройки сохранены.");
     } catch (cause) {
