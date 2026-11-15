@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Некорректный запрос." }, { status: 400 }); }
   if (typeof body !== "object" || body === null ||
       !("orderItemId" in body) || typeof body.orderItemId !== "string" || body.orderItemId.length > 100 ||
-      !("rating" in body) || !Number.isInteger(body.rating) || (body.rating as number) < 1 || (body.rating as number) > 5 ||
+      !("rating" in body) || typeof body.rating !== "number" || !Number.isInteger(body.rating) || body.rating < 1 || body.rating > 5 ||
       !("text" in body) || typeof body.text !== "string" || body.text.trim().length < 10 || body.text.trim().length > 2000 ||
       !("authorName" in body) || typeof body.authorName !== "string" || body.authorName.trim().length < 2 || body.authorName.trim().length > 80 ||
       !("publicationConsent" in body) || body.publicationConsent !== true) {
