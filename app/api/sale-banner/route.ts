@@ -29,13 +29,14 @@ function parseSettings(value: unknown) {
     background: input.background as string,
     textColor: input.textColor as string,
     accentColor: input.accentColor as string,
+    isVisible: typeof input.isVisible === "boolean" ? input.isVisible : true,
   };
 }
 
 export async function GET() {
   try {
     const settings = await prisma.saleBannerSettings.findUnique({ where: { id: "main" } });
-    return NextResponse.json(settings ?? { id: "main", ...DEFAULT_SALE_BANNER }, {
+    return NextResponse.json(settings ?? { id: "main", ...DEFAULT_SALE_BANNER, isVisible: true }, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {

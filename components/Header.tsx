@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-type SaleBannerSettings = { title: string; marqueeSale: string; marqueeEvent: string; subtitle: string; background: string; textColor: string; accentColor: string };
+type SaleBannerSettings = { title: string; marqueeSale: string; marqueeEvent: string; subtitle: string; background: string; textColor: string; accentColor: string; isVisible: boolean };
 
 type HeaderProps = {
   cartCount: number;
@@ -56,7 +56,7 @@ export default function Header({ cartCount, onOpenCart, saleBanner }: HeaderProp
         </svg>
         <span>Кабинет</span>
       </Link>
-      <section
+      {saleBanner.isVisible && <section
         className="sale-announcement"
         aria-label={saleBanner.title}
         style={{ "--sale-bg": saleBanner.background, "--sale-text": saleBanner.textColor, "--sale-accent": saleBanner.accentColor } as React.CSSProperties}
@@ -81,7 +81,7 @@ export default function Header({ cartCount, onOpenCart, saleBanner }: HeaderProp
           </div>
         </div>
         <p>{saleBanner.subtitle}</p>
-      </section>
+      </section>}
       <button
         type="button"
         className={`cart-icon${cartCount > 0 ? " is-visible" : ""}`}

@@ -10,6 +10,7 @@ type Settings = {
   background: string;
   textColor: string;
   accentColor: string;
+  isVisible: boolean;
 };
 
 const defaults: Settings = {
@@ -20,6 +21,7 @@ const defaults: Settings = {
   background: "#100c17",
   textColor: "#ffffff",
   accentColor: "#d6bd7f",
+  isVisible: true,
 };
 
 const fields: { key: keyof Pick<Settings, "title" | "marqueeSale" | "marqueeEvent" | "subtitle">; label: string; max: number }[] = [
@@ -46,6 +48,7 @@ export default function AdminBannerEditor() {
           title: data.title, marqueeSale: data.marqueeSale, marqueeEvent: data.marqueeEvent,
           subtitle: data.subtitle, background: data.background, textColor: data.textColor,
           accentColor: data.accentColor,
+          isVisible: data.isVisible !== false,
         });
       })
       .catch(() => { if (active) setError("Не удалось загрузить настройки баннера."); })
@@ -71,6 +74,7 @@ export default function AdminBannerEditor() {
         title: result.title, marqueeSale: result.marqueeSale, marqueeEvent: result.marqueeEvent,
         subtitle: result.subtitle, background: result.background, textColor: result.textColor,
         accentColor: result.accentColor,
+        isVisible: result.isVisible !== false,
       });
       setNotice("Настройки сохранены.");
     } catch (cause) {
@@ -82,6 +86,10 @@ export default function AdminBannerEditor() {
 
   return (
     <section className="admin-banner-editor" aria-label="Настройки верхнего баннера">
+      <label className="admin-banner-visibility">
+        <input type="checkbox" checked={settings.isVisible} onChange={(event) => update("isVisible", event.target.checked)} />
+        <span>Показывать верхний баннер на сайте</span>
+      </label>
       <div className="admin-banner-preview" style={{ background: settings.background, color: settings.textColor, borderColor: settings.accentColor }}>
         <strong>{settings.title}</strong>
         <div style={{ borderColor: settings.accentColor }}>

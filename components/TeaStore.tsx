@@ -93,7 +93,7 @@ function updateCart(
   }
 }
 
-type SaleBannerSettings = { title: string; marqueeSale: string; marqueeEvent: string; subtitle: string; background: string; textColor: string; accentColor: string };
+type SaleBannerSettings = { title: string; marqueeSale: string; marqueeEvent: string; subtitle: string; background: string; textColor: string; accentColor: string; isVisible: boolean };
 
 export default function TeaStore({
   teas,

@@ -9,6 +9,7 @@ export type SaleBannerSettings = {
   background: string;
   textColor: string;
   accentColor: string;
+  isVisible: boolean;
 };
 
 export const DEFAULT_SALE_BANNER: SaleBannerSettings = {
@@ -19,6 +20,7 @@ export const DEFAULT_SALE_BANNER: SaleBannerSettings = {
   background: "#100c17",
   textColor: "#ffffff",
   accentColor: "#d6bd7f",
+  isVisible: true,
 };
 
 export async function getSaleBannerSettings(): Promise<SaleBannerSettings> {
@@ -32,5 +34,6 @@ export async function getSaleBannerSettings(): Promise<SaleBannerSettings> {
     background: settings.background,
     textColor: settings.textColor,
     accentColor: settings.accentColor,
+    isVisible: settings.isVisible,
   };
 }
