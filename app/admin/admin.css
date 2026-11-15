@@ -2,3 +2,75 @@
 @import "./styles/catalog.css";
 @import "./styles/orders.css";
 @import "./styles/users.css";
+
+
+.admin-banner-editor {
+  display: grid;
+  gap: 22px;
+  max-width: 900px;
+  margin: 24px auto;
+  padding: 24px;
+  border: 1px solid #292929;
+  border-radius: 12px;
+  background: #090909;
+}
+.admin-banner-preview {
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+  border: 1px solid;
+  border-radius: 8px;
+  text-align: center;
+}
+.admin-banner-preview > div {
+  padding: 12px;
+  border: 1px solid;
+  border-radius: 6px;
+  white-space: normal;
+}
+.admin-banner-preview p { opacity: .8; }
+.admin-banner-fields { display: grid; gap: 14px; }
+.admin-banner-fields label,
+.admin-banner-colors label {
+  display: grid;
+  gap: 7px;
+  color: #c9c9c9;
+  font-size: .9rem;
+}
+.admin-banner-fields input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  color: #fff;
+  background: #111;
+  border: 1px solid #383838;
+  border-radius: 6px;
+  font: inherit;
+}
+.admin-banner-colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+.admin-banner-colors label {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.admin-banner-colors label span { grid-column: 1 / -1; }
+.admin-banner-colors input[type="color"] {
+  width: 48px;
+  height: 38px;
+  padding: 3px;
+  background: #111;
+  border: 1px solid #383838;
+  border-radius: 6px;
+}
+.admin-banner-colors code { color: #aaa; }
+.admin-banner-editor .admin-primary-button {
+  justify-self: start;
+}
+.admin-success { color: #8bd5a6; }
+@media (max-width: 600px) {
+  .admin-banner-editor { padding: 16px; }
+  .admin-banner-preview { padding: 16px 10px; }
+}
