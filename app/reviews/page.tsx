@@ -1,11 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
 import { prisma } from "@/lib/prisma";
 import "./reviews.css";
 
 export const metadata: Metadata = { title: "Отзывы покупателей", description: "Отзывы покупателей MOON FLOWER о китайском чае." };
 
-export default async function ReviewsPage() {
+export default function ReviewsPage() {
+  return (
+    <Suspense fallback={<main className="reviews-page"><p>Загружаем отзывы…</p></main>}>
+      <ReviewsContent />
+    </Suspense>
+  );
+}
+
+async function ReviewsContent() {
+  await connection();
   const reviews = await prisma.review.findMany({
     where: { status: "APPROVED" },
     orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
