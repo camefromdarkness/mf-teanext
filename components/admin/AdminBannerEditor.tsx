@@ -48,6 +48,7 @@ export default function AdminBannerEditor() {
           title: data.title, marqueeSale: data.marqueeSale, marqueeEvent: data.marqueeEvent,
           subtitle: data.subtitle, background: data.background, textColor: data.textColor,
           accentColor: data.accentColor,
+          isVisible: data.isVisible !== false,
         });
       })
       .catch(() => { if (active) setError("Не удалось загрузить настройки баннера."); })
