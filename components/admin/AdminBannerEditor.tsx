@@ -86,6 +86,10 @@ export default function AdminBannerEditor() {
 
   return (
     <section className="admin-banner-editor" aria-label="Настройки верхнего баннера">
+      <label className="admin-banner-visibility">
+        <input type="checkbox" checked={settings.isVisible} onChange={(event) => update("isVisible", event.target.checked)} />
+        <span>Показывать верхний баннер на сайте</span>
+      </label>
       <div className="admin-banner-preview" style={{ background: settings.background, color: settings.textColor, borderColor: settings.accentColor }}>
         <strong>{settings.title}</strong>
         <div style={{ borderColor: settings.accentColor }}>
