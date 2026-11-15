@@ -56,7 +56,7 @@ export default function Header({ cartCount, onOpenCart, saleBanner }: HeaderProp
         </svg>
         <span>Кабинет</span>
       </Link>
-      <section
+      {saleBanner.isVisible && <section
         className="sale-announcement"
         aria-label={saleBanner.title}
         style={{ "--sale-bg": saleBanner.background, "--sale-text": saleBanner.textColor, "--sale-accent": saleBanner.accentColor } as React.CSSProperties}
