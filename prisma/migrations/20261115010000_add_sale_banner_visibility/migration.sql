@@ -1,0 +1,2 @@
+ALTER TABLE "SaleBannerSettings"
+ADD COLUMN "isVisible" BOOLEAN NOT NULL DEFAULT true;
