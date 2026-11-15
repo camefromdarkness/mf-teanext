@@ -93,12 +93,16 @@ function updateCart(
   }
 }
 
+type SaleBannerSettings = { title: string; marqueeSale: string; marqueeEvent: string; subtitle: string; background: string; textColor: string; accentColor: string };
+
 export default function TeaStore({
   teas,
   autoCancelHours,
+  saleBanner,
 }: {
   teas: Tea[];
   autoCancelHours: number;
+  saleBanner: SaleBannerSettings;
 }) {
   const [currentTeas, setCurrentTeas] = useState(teas);
   const [search, setSearch] = useState("");
@@ -235,7 +239,7 @@ export default function TeaStore({
 
   return (
     <>
-      <Header cartCount={cartCount} onOpenCart={() => setCartOpen(true)} />
+      <Header cartCount={cartCount} onOpenCart={() => setCartOpen(true)} saleBanner={saleBanner} />
       <main>
         {stockUnavailable && (
           <p className="cart-stock-warning" role="status">
