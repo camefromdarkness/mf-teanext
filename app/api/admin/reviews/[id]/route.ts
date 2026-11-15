@@ -14,25 +14,18 @@ export async function PATCH(request: Request, context: Context) {
     return NextResponse.json({ error: "Выберите решение модерации." }, { status: 400 });
   }
   const { id } = await context.params;
+  const existing = await prisma.review.findUnique({ where: { id }, select: { id: true, status: true } });
+  if (!existing) return NextResponse.json({ error: "Отзыв не найден." }, { status: 404 });
+  if (existing.status !== "PENDING") return NextResponse.json({ error: "Отзыв уже обработан." }, { status: 409 });
   const approved = body.decision === "approve";
-  const result = await prisma.review.updateMany({
-    where: { id, status: "PENDING" },
+  const updated = await prisma.review.update({
+    where: { id },
     data: {
       status: approved ? "APPROVED" : "REJECTED",
       moderatedAt: new Date(),
       moderatedById: access.staff.id,
       publishedAt: approved ? new Date() : null,
     },
-  });
-  if (result.count === 0) {
-    const exists = await prisma.review.findUnique({ where: { id }, select: { id: true } });
-    return NextResponse.json(
-      { error: exists ? "Отзыв уже обработан." : "Отзыв не найден." },
-      { status: exists ? 409 : 404 },
-    );
-  }
-  const updated = await prisma.review.findUniqueOrThrow({
-    where: { id },
     select: { id: true, status: true },
   });
   return NextResponse.json(updated);
