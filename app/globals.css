@@ -93,8 +93,8 @@
         display: flex;
         flex: 0 0 auto;
         align-items: center;
-        gap: clamp(10px, 1.2vw, 16px);
-        padding: 0 clamp(18px, 2vw, 28px) 0 0;
+        gap: 12px;
+        padding: 0 14px 0 0;
         font-size: clamp(0.95em, 2.4vw, 1.35em);
         font-weight: 600;
         letter-spacing: 1.5px;
@@ -131,7 +131,7 @@
 
     @keyframes sale-marquee-scroll {
         from { transform: translate3d(0, 0, 0); }
-        to { transform: translate3d(-12.5%, 0, 0); }
+        to { transform: translate3d(-50%, 0, 0); }
     }
 
     @keyframes sale-marquee-glow {
