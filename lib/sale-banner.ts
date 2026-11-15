@@ -9,6 +9,7 @@ export type SaleBannerSettings = {
   background: string;
   textColor: string;
   accentColor: string;
+  isVisible: boolean;
 };
 
 export const DEFAULT_SALE_BANNER: SaleBannerSettings = {
