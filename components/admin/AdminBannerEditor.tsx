@@ -10,6 +10,7 @@ type Settings = {
   background: string;
   textColor: string;
   accentColor: string;
+  isVisible: boolean;
 };
 
 const defaults: Settings = {
