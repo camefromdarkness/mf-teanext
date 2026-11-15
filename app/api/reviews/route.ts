@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(request: Request) {
+  await connection();
   const params = new URL(request.url).searchParams;
   const rawTeaId = params.get("teaId");
   const rawLimit = params.get("limit") ?? "30";
