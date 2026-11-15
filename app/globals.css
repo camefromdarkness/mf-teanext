@@ -2411,3 +2411,25 @@
     }
     .cart-profile-fields a,
     .cart-profile-message a { color: #d6bd7f; }
+
+
+/* Editable sale banner theme */
+.sale-announcement {
+    color: var(--sale-text, #ffffff);
+}
+.sale-marquee {
+    background: var(--sale-bg, #100c17);
+    border-color: var(--sale-accent, #d6bd7f);
+}
+.sale-marquee-sale,
+.sale-marquee-black-friday {
+    color: var(--sale-accent, #d6bd7f);
+    text-shadow: 0 0 5px color-mix(in srgb, var(--sale-accent, #d6bd7f) 70%, transparent),
+                 0 0 14px color-mix(in srgb, var(--sale-accent, #d6bd7f) 55%, transparent);
+}
+.sale-marquee-separator {
+    color: var(--sale-text, #ffffff);
+}
+.sale-announcement > p {
+    color: var(--sale-text, #ffffff);
+}
