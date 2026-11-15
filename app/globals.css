@@ -2428,3 +2428,13 @@
 .reviews-nav-link{position:absolute;top:20px;right:136px;display:inline-flex;align-items:center;padding:9px 12px;border:1px solid #262626;border-radius:999px;color:#c9c9c9;font-size:.8rem;text-decoration:none;transition:color .2s ease,border-color .2s ease}
 .reviews-nav-link:hover{color:#d6bd7f;border-color:#d6bd7f}
 @media(max-width:560px){.reviews-nav-link{top:72px;right:20px}.account-link{top:20px;right:20px}}
+
+
+.tea-reviews{display:grid;gap:12px;margin-top:24px;padding-top:18px;border-top:1px solid #292929}
+.tea-reviews h4{color:#eee;font-size:1rem;font-weight:500}
+.tea-reviews-empty{color:#888;font-size:.82rem}
+.tea-review{display:grid;gap:7px;padding:12px;border:1px solid #242424;border-radius:5px;background:#090909}
+.tea-review>div{display:flex;justify-content:space-between;gap:10px;color:#ccc;font-size:.8rem}
+.tea-review>div span{color:#d6bd7f;letter-spacing:1px}
+.tea-review p{color:#bbb;font-size:.82rem;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.tea-reviews-all{justify-self:start;color:#d6bd7f;font-size:.82rem;text-underline-offset:3px}
