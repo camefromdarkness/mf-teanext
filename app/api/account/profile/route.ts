@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  LEGAL_DOCUMENTS_VERSION,
+  PERSONAL_DATA_CONSENT_VERSION,
+} from "@/lib/legal-consent";
 import { normalizeRussianPhone } from "@/lib/phone";
 
 export async function GET() {
@@ -11,7 +15,12 @@ export async function GET() {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { name: true, phoneNumber: true },
+    select: {
+      name: true,
+      phoneNumber: true,
+      legalDocsVersion: true,
+      personalDataConsentVersion: true,
+    },
   });
   if (!user) {
     return NextResponse.json({ error: "Аккаунт не найден." }, { status: 404 });
@@ -68,14 +77,76 @@ export async function PATCH(request: Request) {
     );
   }
 
+  let currentUser: {
+    legalDocsVersion: string | null;
+    personalDataConsentVersion: string | null;
+  } | null;
   try {
+    currentUser = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: {
+        legalDocsVersion: true,
+        personalDataConsentVersion: true,
+      },
+    });
+  } catch (error) {
+    console.error("Не удалось проверить согласия пользователя.", error);
+    return NextResponse.json(
+      { error: "Не удалось проверить согласия. Попробуйте ещё раз." },
+      { status: 500 },
+    );
+  }
+  if (!currentUser) {
+    return NextResponse.json({ error: "Аккаунт не найден." }, { status: 404 });
+  }
+
+  const needsLegalAcceptance =
+    Boolean(phoneNumber) &&
+    (currentUser.legalDocsVersion !== LEGAL_DOCUMENTS_VERSION ||
+      currentUser.personalDataConsentVersion !==
+        PERSONAL_DATA_CONSENT_VERSION);
+  const acknowledgedLegalDocs =
+    "legalDocsAcknowledged" in body &&
+    body.legalDocsAcknowledged === true;
+  const consentedToPersonalData =
+    "consentedToPersonalData" in body &&
+    body.consentedToPersonalData === true;
+
+  if (
+    needsLegalAcceptance &&
+    (!acknowledgedLegalDocs || !consentedToPersonalData)
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Ознакомьтесь с условиями и отдельно подтвердите согласие на обработку персональных данных.",
+      },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const acceptedAt = needsLegalAcceptance ? new Date() : undefined;
     const user = await prisma.user.update({
       where: { id: session.user.id },
       data: {
         name: name || null,
         phoneNumber: phoneNumber || null,
+        ...(acceptedAt
+          ? {
+              legalDocsAcknowledgedAt: acceptedAt,
+              legalDocsVersion: LEGAL_DOCUMENTS_VERSION,
+              personalDataConsentAt: acceptedAt,
+              personalDataConsentVersion: PERSONAL_DATA_CONSENT_VERSION,
+            }
+          : {}),
       },
-      select: { name: true, phoneNumber: true },
+      select: {
+        name: true,
+        phoneNumber: true,
+        legalDocsVersion: true,
+        personalDataConsentVersion: true,
+      },
     });
     return NextResponse.json(user);
   } catch (error) {

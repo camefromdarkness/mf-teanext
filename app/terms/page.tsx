@@ -14,7 +14,7 @@ export default function TermsPage() {
         </Link>
         <p className="legal-eyebrow">Проект документа</p>
         <h1>Условия пользования сайтом</h1>
-        <p className="legal-updated">Редакция от: [указать дату]</p>
+        <p className="legal-updated">Версия проекта: 02.12.2026</p>
         <p className="legal-draft-notice" role="note">
           Это заготовка, а не утверждённая публичная оферта. Перед публикацией
           укажите данные продавца, точный порядок заключения договора, оплаты,

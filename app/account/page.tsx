@@ -96,6 +96,8 @@ async function AccountContent() {
                 name={profile.name ?? ""}
                 phoneNumber={profile.phoneNumber ?? ""}
                 publicId={profile.publicId}
+                legalDocsVersion={profile.legalDocsVersion}
+                personalDataConsentVersion={profile.personalDataConsentVersion}
               />
               {profile.role !== "CUSTOMER" && (
                 <Link className="account-admin-link" href="/admin">

@@ -152,11 +152,20 @@ export default function TeaStore({
   const [currentTeas, setCurrentTeas] = useState(teas);
   const [search, setSearch] = useState("");
   const [activeType, setActiveType] = useState("all");
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [catalogPage, setCatalogPage] = useState(1);
   const [cartOpen, setCartOpen] = useState(false);
   const [selectedTea, setSelectedTea] = useState<Tea | null>(null);
   const [selectedWeight, setSelectedWeight] = useState<number | null>(null);
   const [teaClosing, setTeaClosing] = useState(false);
   const [activeSlide, setActiveSlide] = useState(0);
+  useEffect(() => {
+    const mobileQuery = window.matchMedia("(max-width: 768px)");
+    const updateViewport = () => setIsMobileViewport(mobileQuery.matches);
+    updateViewport();
+    mobileQuery.addEventListener("change", updateViewport);
+    return () => mobileQuery.removeEventListener("change", updateViewport);
+  }, []);
   useEffect(() => {
     let active = true;
     let refreshing = false;
@@ -237,6 +246,17 @@ export default function TeaStore({
       return matchesType && matchesSearch;
     });
   }, [activeType, search, currentTeas]);
+  const pageSize = isMobileViewport ? 20 : 28;
+  const pageCount = Math.max(1, Math.ceil(filteredTeas.length / pageSize));
+  const currentCatalogPage = Math.min(catalogPage, pageCount);
+  const visibleTeas = useMemo(
+    () =>
+      filteredTeas.slice(
+        (currentCatalogPage - 1) * pageSize,
+        currentCatalogPage * pageSize,
+      ),
+    [currentCatalogPage, filteredTeas, pageSize],
+  );
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
   const linkedTeas = currentTeas.filter(
     (tea) => tea.moyskladAssortmentId,
@@ -328,6 +348,14 @@ export default function TeaStore({
     setCartOpen(false);
   }
 
+  function navigateCatalogPage(page: number) {
+    setCatalogPage(page);
+    document.getElementById("catalog")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }
+
   return (
     <>
       <Header
@@ -345,12 +373,18 @@ export default function TeaStore({
           search={search}
           types={types}
           activeType={activeType}
-          onSearch={setSearch}
-          onSelectType={setActiveType}
+          onSearch={(value) => {
+            setSearch(value);
+            setCatalogPage(1);
+          }}
+          onSelectType={(value) => {
+            setActiveType(value);
+            setCatalogPage(1);
+          }}
         />
         {filteredTeas.length > 0 ? (
-          <div className="catalog">
-            {filteredTeas.map((tea, index) => (
+          <div className="catalog" id="catalog">
+            {visibleTeas.map((tea, index) => (
               <TeaCard
                 tea={tea}
                 priority={index === 0}
@@ -383,6 +417,29 @@ export default function TeaStore({
               Показать всю коллекцию
             </button>
           </div>
+        )}
+        {pageCount > 1 && (
+          <nav className="catalog-pagination" aria-label="Страницы каталога">
+            <span aria-live="polite">
+              Страница {currentCatalogPage} из {pageCount}
+            </span>
+            {Array.from({ length: pageCount }, (_, index) => {
+              const page = index + 1;
+              return (
+                <button
+                  type="button"
+                  aria-label={`Страница ${page}`}
+                  aria-current={
+                    page === currentCatalogPage ? "page" : undefined
+                  }
+                  onClick={() => navigateCatalogPage(page)}
+                  key={page}
+                >
+                  {page}
+                </button>
+              );
+            })}
+          </nav>
         )}
       </main>
       <Footer />

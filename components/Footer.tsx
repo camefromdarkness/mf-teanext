@@ -12,6 +12,7 @@ export default function Footer() {
           </p>
           <Link href="/terms">Условия пользования</Link>
           <Link href="/privacy">Обработка персональных данных</Link>
+          <Link href="/personal-data-consent">Согласие на обработку данных</Link>
         </div>
         <div className="footer-block">
           <h3>Контакты</h3>
