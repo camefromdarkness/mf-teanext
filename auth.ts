@@ -42,7 +42,11 @@ type VkUserinfoRequestContext = {
   provider: { clientId?: string };
 };
 
-const vkTokenEndpoint: TokenEndpointHandler = {
+type VkTokenEndpointHandler = TokenEndpointHandler & {
+  conform: (response: Response) => Promise<Response>;
+};
+
+const vkTokenEndpoint: VkTokenEndpointHandler = {
   url: "https://id.vk.ru/oauth2/auth",
   async request({ params, checks, provider }: VkTokenRequestContext) {
     const code = params.code;
@@ -89,7 +93,30 @@ const vkTokenEndpoint: TokenEndpointHandler = {
     ) {
       throw new Error("VK ID не выдал токен доступа.");
     }
-    return { tokens: tokens as TokenSet };
+    return {
+      tokens: { ...tokens, id_token: undefined } as TokenSet,
+    };
+  },
+  async conform(response: Response) {
+    if (!response.ok) return response;
+
+    const body: unknown = await response.clone().json();
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+      throw new Error("VK ID вернул ответ токенов в неизвестном формате.");
+    }
+
+    const tokens: Record<string, unknown> = { ...body };
+    delete tokens.id_token;
+
+    const headers = new Headers(response.headers);
+    headers.delete("content-length");
+    headers.set("content-type", "application/json");
+
+    return new Response(JSON.stringify(tokens), {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
   },
 };
 
