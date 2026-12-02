@@ -536,6 +536,10 @@
     }
 
     .weight-options-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
         min-height: 38px;
         padding: 0 12px;
         border: 1px solid #d6bd7f;
@@ -544,6 +548,12 @@
         color: #d6bd7f;
         cursor: pointer;
         white-space: nowrap;
+    }
+
+    .weight-options-btn svg {
+        width: 17px;
+        height: 17px;
+        flex: 0 0 auto;
     }
 
     .weight-options-btn:hover:not(:disabled) {
@@ -1653,17 +1663,22 @@
 
         .account-link {
             position: absolute;
-            top: 17px;
+            top: 14px;
             right: auto;
-            left: 17px;
-            width: 38px;
-            height: 38px;
+            left: 14px;
+            width: 42px;
+            height: 42px;
             justify-content: center;
             padding: 0;
             border-color: #3c3320;
             background: linear-gradient(145deg, #15120d, #080808);
             color: #d6bd7f;
             box-shadow: 0 5px 16px rgba(0, 0, 0, 0.45);
+            transition:
+                transform 0.2s ease,
+                background 0.2s ease,
+                color 0.2s ease,
+                border-color 0.2s ease;
         }
 
         .account-link span {
@@ -1685,7 +1700,7 @@
             outline-offset: 3px;
         }
 
-        .account-link svg { width: 18px; height: 18px; }
+        .account-link svg { width: 20px; height: 20px; }
 
         .brand { gap: 8px; }
         .logo { height: 40px; }
