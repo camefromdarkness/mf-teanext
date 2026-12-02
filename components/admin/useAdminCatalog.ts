@@ -140,8 +140,24 @@ export default function useAdminCatalog(initialTeas: AdminTea[]) {
 
   async function saveTea(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!draft.moyskladAssortmentId) {
-      setError("Сначала выберите позицию в МойСклад.");
+    if (
+      (draft.sellByWeight &&
+        (draft.gramVariants.length === 0 ||
+          draft.gramVariants.some(
+            (variant) =>
+              !/^\d+$/.test(variant.weightGrams) ||
+              Number(variant.weightGrams) < 1 ||
+              !/^\d+$/.test(variant.price) ||
+              Number(variant.price) < 1 ||
+              !variant.moyskladAssortmentId,
+          ))) ||
+      (!draft.sellByWeight && !draft.moyskladAssortmentId)
+    ) {
+      setError(
+        draft.sellByWeight
+          ? "Укажите вес, цену и позицию МойСклад для каждой фасовки."
+          : "Сначала выберите позицию в МойСклад.",
+      );
       return;
     }
     setBusy(true);
@@ -159,8 +175,16 @@ export default function useAdminCatalog(initialTeas: AdminTea[]) {
         body: JSON.stringify({
           ...(editing ? { id: Number(selectedId) } : {}),
           ...draft,
-          price: Number(draft.price),
+          price: draft.sellByWeight
+            ? Math.min(...draft.gramVariants.map((variant) => Number(variant.price)))
+            : Number(draft.price),
           discountPercent: Number(draft.discountPercent),
+          unit: draft.sellByWeight ? "упаковка" : draft.unit,
+          gramVariants: draft.gramVariants.map((variant) => ({
+            ...variant,
+            weightGrams: Number(variant.weightGrams),
+            price: Number(variant.price),
+          })),
           details,
         }),
       });

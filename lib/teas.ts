@@ -7,7 +7,10 @@ type TeaRecord = Awaited<ReturnType<typeof findTeas>>[number];
 async function findTeas(includeInactive: boolean) {
   return prisma.tea.findMany({
     where: includeInactive ? undefined : { isActive: true },
-    include: { images: { orderBy: { sortOrder: "asc" } } },
+    include: {
+      images: { orderBy: { sortOrder: "asc" } },
+      gramVariants: { orderBy: { weightGrams: "asc" } },
+    },
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
   });
 }
@@ -35,6 +38,12 @@ export function toTea(record: TeaRecord): Tea {
     unit: record.unit,
     description: record.description,
     details,
+    sellByWeight: record.sellByWeight,
+    gramVariants: record.gramVariants.map((variant) => ({
+      weightGrams: variant.weightGrams,
+      price: variant.price,
+      moyskladAssortmentId: variant.moyskladAssortmentId,
+    })),
     isActive: record.isActive,
     sortOrder: record.sortOrder,
     images: record.images.map((image) => ({
@@ -51,7 +60,10 @@ export function toTea(record: TeaRecord): Tea {
 export async function getTeas() {
   const teas = (await findTeas(false)).map(toTea);
   const assortmentIds = teas.flatMap((tea) =>
-    tea.moyskladAssortmentId ? [tea.moyskladAssortmentId] : [],
+    [
+      ...(tea.moyskladAssortmentId ? [tea.moyskladAssortmentId] : []),
+      ...tea.gramVariants.map((variant) => variant.moyskladAssortmentId),
+    ],
   );
   const storeId = process.env.MOYSKLAD_STORE_ID?.trim();
   const snapshots =
@@ -76,6 +88,12 @@ export async function getTeas() {
       tea.moyskladAssortmentId && stockByAssortmentId.has(tea.moyskladAssortmentId)
         ? stockByAssortmentId.get(tea.moyskladAssortmentId) ?? 0
         : null,
+    gramVariants: tea.gramVariants.map((variant) => ({
+      ...variant,
+      availableStock: stockByAssortmentId.has(variant.moyskladAssortmentId)
+        ? stockByAssortmentId.get(variant.moyskladAssortmentId) ?? 0
+        : null,
+    })),
   }));
 }
 export async function getAllTeas() {

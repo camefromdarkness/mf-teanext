@@ -24,8 +24,15 @@ export function getTeaImages(tea: Tea) {
       : tea.images.slice(0, 1).map((image) => image.url);
 }
 
-export function discountedPrice(tea: Tea) {
-  return Math.round(Number(tea.price) * (1 - tea.discountPercent / 100));
+export function originalPrice(tea: Tea, weightGrams?: number) {
+  if (tea.sellByWeight && weightGrams !== undefined) {
+    return tea.gramVariants.find((variant) => variant.weightGrams === weightGrams)?.price ?? 0;
+  }
+  return Number(tea.price);
+}
+
+export function discountedPrice(tea: Tea, weightGrams?: number) {
+  return Math.round(originalPrice(tea, weightGrams) * (1 - tea.discountPercent / 100));
 }
 
 export function formatPrice(price: number | string) {
@@ -48,8 +55,34 @@ export default function TeaCard({
   const maximumQuantity = hasStockData
     ? Math.max(0, Math.floor(availableStock))
     : 0;
-  const isOutOfStock = hasStockData && maximumQuantity === 0;
+  const hasAvailableGramVariant = tea.gramVariants.some(
+    (variant) =>
+      typeof variant.availableStock === "number" &&
+      Number.isFinite(variant.availableStock) &&
+      variant.availableStock >= 1,
+  );
+  const allGramVariantsOutOfStock =
+    tea.sellByWeight &&
+    tea.gramVariants.length > 0 &&
+    tea.gramVariants.every(
+      (variant) =>
+        typeof variant.availableStock === "number" &&
+        Number.isFinite(variant.availableStock) &&
+        variant.availableStock < 1,
+    );
+  const isOutOfStock = tea.sellByWeight
+    ? allGramVariantsOutOfStock
+    : hasStockData && maximumQuantity === 0;
   const quantityLimitReached = !hasStockData || quantity >= maximumQuantity;
+  const displayVariant = tea.sellByWeight
+    ? [...tea.gramVariants].sort((a, b) => a.price - b.price)[0]
+    : undefined;
+  const displayOriginalPrice = displayVariant
+    ? displayVariant.price
+    : Number(tea.price);
+  const displayPrice = Math.round(
+    displayOriginalPrice * (1 - tea.discountPercent / 100),
+  );
 
   return (
     <article
@@ -92,15 +125,40 @@ export default function TeaCard({
           <div className="price">
             {tea.discountPercent > 0 && (
               <span className="price-old sale-original-price">
-                {formatPrice(tea.price)}
-                <span className="unit">{tea.unit}</span>
+                {tea.sellByWeight ? "от " : ""}
+                {formatPrice(displayOriginalPrice)}
+                <span className="unit">
+                  {tea.sellByWeight
+                    ? ` / ${displayVariant?.weightGrams ?? ""} г`
+                    : tea.unit}
+                </span>
               </span>
             )}
             <span className="price-current">
-              {formatPrice(discountedPrice(tea))}
-              <span className="unit">{tea.unit}</span>
+              {tea.sellByWeight ? "от " : ""}
+              {formatPrice(displayPrice)}
+              <span className="unit">
+                {tea.sellByWeight
+                  ? ` / ${displayVariant?.weightGrams ?? ""} г`
+                  : tea.unit}
+              </span>
             </span>
           </div>
+          {tea.sellByWeight ? (
+            <div className="weight-card-action" onClick={(event) => event.stopPropagation()}>
+              <button
+                type="button"
+                className="weight-options-btn"
+                disabled={!hasAvailableGramVariant}
+                onClick={() => onOpen(tea)}
+              >
+                {allGramVariantsOutOfStock ? "Нет в наличии" : "Выбрать вес"}
+              </button>
+              {quantity > 0 && (
+                <small>В корзине: {quantity} уп.</small>
+              )}
+            </div>
+          ) : (
           <div
             className={`qty-control${quantity > 0 ? " in-cart" : ""}`}
             onClick={(event) => event.stopPropagation()}
@@ -151,8 +209,9 @@ export default function TeaCard({
               </button>
             </div>
           </div>
+          )}
+          </div>
         </div>
-      </div>
     </article>
   );
 }

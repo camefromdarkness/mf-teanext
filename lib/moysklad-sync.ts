@@ -92,11 +92,17 @@ async function refreshStockSnapshot() {
   if (!storeId) throw new Error("Не задан MOYSKLAD_STORE_ID.");
 
   const teas = await prisma.tea.findMany({
-    where: { isActive: true, moyskladAssortmentId: { not: null } },
-    select: { moyskladAssortmentId: true },
+    where: { isActive: true },
+    select: {
+      moyskladAssortmentId: true,
+      gramVariants: { select: { moyskladAssortmentId: true } },
+    },
   });
   const assortmentIds = teas.flatMap((tea) =>
-    tea.moyskladAssortmentId ? [tea.moyskladAssortmentId] : [],
+    [
+      ...(tea.moyskladAssortmentId ? [tea.moyskladAssortmentId] : []),
+      ...tea.gramVariants.map((variant) => variant.moyskladAssortmentId),
+    ],
   );
   const stock = await getMoyskladAvailableStock(assortmentIds);
   const fetchedAt = new Date();

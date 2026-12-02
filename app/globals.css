@@ -489,6 +489,39 @@
         fill: none;
     }
 
+    .weight-card-action {
+        display: grid;
+        justify-items: end;
+        gap: 5px;
+    }
+
+    .weight-options-btn {
+        min-height: 38px;
+        padding: 0 12px;
+        border: 1px solid #d6bd7f;
+        border-radius: 6px;
+        background: #0a0a0a;
+        color: #d6bd7f;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .weight-options-btn:hover:not(:disabled) {
+        background: #d6bd7f;
+        color: #080808;
+    }
+
+    .weight-options-btn:disabled {
+        border-color: #333;
+        color: #777;
+        cursor: not-allowed;
+    }
+
+    .weight-card-action small {
+        color: #999;
+        font-size: 0.72rem;
+    }
+
     @keyframes add-pop {
         0% { transform: scale(1); }
         30% { transform: scale(1.08); }
@@ -757,6 +790,48 @@
 
     .modal-content {
         padding: 25px 35px 35px;
+    }
+
+    .gram-options {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+        gap: 9px;
+        margin: 0 0 24px;
+        padding: 14px;
+        border: 1px solid #292929;
+    }
+
+    .gram-options legend {
+        padding: 0 7px;
+        color: #d6bd7f;
+        font-size: 0.9rem;
+    }
+
+    .gram-option {
+        display: grid;
+        gap: 4px;
+        padding: 11px 8px;
+        border: 1px solid #333;
+        border-radius: 5px;
+        background: #0a0a0a;
+        color: #ddd;
+        cursor: pointer;
+    }
+
+    .gram-option.active {
+        border-color: #d6bd7f;
+        color: #d6bd7f;
+    }
+
+    .gram-option:disabled {
+        color: #777;
+        cursor: not-allowed;
+        opacity: 0.6;
+    }
+
+    .gram-option small {
+        color: #999;
+        font-size: 0.7rem;
     }
 
     .description {

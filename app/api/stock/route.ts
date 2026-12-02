@@ -9,6 +9,10 @@ export async function GET() {
         stocks: teas.map((tea) => ({
           id: tea.id,
           availableStock: tea.availableStock ?? null,
+          gramVariants: tea.gramVariants.map((variant) => ({
+            weightGrams: variant.weightGrams,
+            availableStock: variant.availableStock ?? null,
+          })),
         })),
       },
       { headers: { "Cache-Control": "no-store, max-age=0" } },

@@ -7,6 +7,13 @@ export type TeaImage = {
   showInGallery: boolean;
 };
 
+export type TeaGramVariant = {
+  weightGrams: number;
+  price: number;
+  moyskladAssortmentId: string;
+  availableStock?: number | null;
+};
+
 export type Tea = {
   id: number;
   moyskladAssortmentId: string | null;
@@ -20,6 +27,8 @@ export type Tea = {
   description: string;
   details: [string, string][];
   images: TeaImage[];
+  sellByWeight: boolean;
+  gramVariants: TeaGramVariant[];
   isActive: boolean;
   sortOrder: number;
 };

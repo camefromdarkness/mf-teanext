@@ -6,15 +6,20 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Tea } from "@/data/teas";
 import type { CartLine } from "@/components/types";
-import { discountedPrice, formatPrice, getTeaImages } from "@/components/TeaCard";
+import {
+  discountedPrice,
+  formatPrice,
+  getTeaImages,
+  originalPrice,
+} from "@/components/TeaCard";
 
 type CartModalProps = {
   open: boolean;
   cart: CartLine[];
   teas: Tea[];
   onClose: () => void;
-  onOpenTea: (tea: Tea) => void;
-  onQuantityChange: (id: number, quantity: number) => void;
+  onOpenTea: (tea: Tea, weightGrams?: number) => void;
+  onQuantityChange: (id: number, quantity: number, weightGrams?: number) => void;
   onOrderCreated: () => void;
   autoCancelHours: number;
 };
@@ -58,23 +63,34 @@ export default function CartModal({
   } | null>(null);
   const lines = cart.flatMap((line) => {
     const tea = teas.find((item) => item.id === line.id);
-    return tea ? [{ ...line, tea }] : [];
+    if (!tea) return [];
+    const variant = tea.gramVariants.find(
+      (item) => item.weightGrams === line.weightGrams,
+    );
+    if (tea.sellByWeight && !variant) return [];
+    return [{ ...line, tea, variant }];
   });
   const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
   const total = lines.reduce(
-    (sum, line) => sum + discountedPrice(line.tea) * line.quantity,
+    (sum, line) =>
+      sum + discountedPrice(line.tea, line.weightGrams) * line.quantity,
     0,
   );
   const originalTotal = lines.reduce(
-    (sum, line) => sum + Number(line.tea.price) * line.quantity,
+    (sum, line) =>
+      sum + originalPrice(line.tea, line.weightGrams) * line.quantity,
     0,
   );
   const hasDiscount = lines.some((line) => line.tea.discountPercent > 0);
   const hasUnavailableQuantity = lines.some(
-    ({ tea, quantity }) =>
-      tea.availableStock === null ||
-      tea.availableStock === undefined ||
-      quantity > Math.max(0, Math.floor(tea.availableStock)),
+    ({ tea, variant, quantity }) => {
+      const stock = tea.sellByWeight ? variant?.availableStock : tea.availableStock;
+      return (
+        stock === null ||
+        stock === undefined ||
+        quantity > Math.max(0, Math.floor(stock))
+      );
+    },
   );
 
   useEffect(() => {
@@ -151,9 +167,10 @@ export default function CartModal({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             checkoutKey: checkoutKey.current,
-            items: lines.map(({ tea, quantity }) => ({
+            items: lines.map(({ tea, quantity, weightGrams }) => ({
               id: tea.id,
               quantity,
+              ...(tea.sellByWeight ? { weightGrams } : {}),
             })),
           }),
         });
@@ -324,8 +341,12 @@ export default function CartModal({
               </div>
             </div>
           ) : (
-            lines.map(({ tea, quantity }) => (
-              <div className="cart-item" key={tea.id}>
+            lines.map(({ tea, variant, quantity, weightGrams }) => {
+              const availableStock = tea.sellByWeight
+                ? variant?.availableStock
+                : tea.availableStock;
+              return (
+              <div className="cart-item" key={`${tea.id}:${weightGrams ?? "unit"}`}>
                 <div className="cart-item-image">
                   <Image
                     src={getTeaImages(tea)[0]}
@@ -338,18 +359,19 @@ export default function CartModal({
                   <button
                     type="button"
                     className="cart-item-name cart-item-link"
-                    onClick={() => onOpenTea(tea)}
+                    onClick={() => onOpenTea(tea, weightGrams)}
                   >
                     {tea.name}
+                    {tea.sellByWeight ? ` — ${weightGrams} г` : ""}
                   </button>
                   <div className="cart-item-price-row">
                     {tea.discountPercent > 0 && (
                       <span className="cart-item-price sale-original-price">
-                        {formatPrice(Number(tea.price) * quantity)} ₽
+                        {formatPrice(originalPrice(tea, weightGrams) * quantity)} ₽
                       </span>
                     )}
                     <span className="cart-item-sale-price">
-                      {formatPrice(discountedPrice(tea) * quantity)} ₽
+                      {formatPrice(discountedPrice(tea, weightGrams) * quantity)} ₽
                     </span>
                   </div>
                 </div>
@@ -357,8 +379,8 @@ export default function CartModal({
                   <button
                     type="button"
                     className="cart-qty-btn"
-                    aria-label={`Уменьшить количество «${tea.name}»`}
-                    onClick={() => onQuantityChange(tea.id, quantity - 1)}
+                    aria-label={`Уменьшить количество «${tea.name}»${weightGrams ? `, ${weightGrams} г` : ""}`}
+                    onClick={() => onQuantityChange(tea.id, quantity - 1, weightGrams)}
                   >
                     −
                   </button>
@@ -367,26 +389,25 @@ export default function CartModal({
                     type="button"
                     className="cart-qty-btn"
                     aria-label={`Увеличить количество «${tea.name}»`}
-                    disabled={
-                      tea.availableStock === null ||
-                      tea.availableStock === undefined ||
-                      quantity >= Math.max(0, Math.floor(tea.availableStock))
-                    }
-                    onClick={() => onQuantityChange(tea.id, quantity + 1)}
+                    disabled={availableStock === null ||
+                      availableStock === undefined ||
+                      quantity >= Math.max(0, Math.floor(availableStock))}
+                    onClick={() => onQuantityChange(tea.id, quantity + 1, weightGrams)}
                   >
                     +
                   </button>
                   <button
                     type="button"
                     className="cart-item-remove"
-                    aria-label={`Удалить «${tea.name}» из корзины`}
-                    onClick={() => onQuantityChange(tea.id, 0)}
+                    aria-label={`Удалить «${tea.name}»${weightGrams ? `, ${weightGrams} г` : ""} из корзины`}
+                    onClick={() => onQuantityChange(tea.id, 0, weightGrams)}
                   >
                     ×
                   </button>
                 </div>
               </div>
-            ))
+              );
+            })
           )}
         </div>
         <div className="cart-footer">

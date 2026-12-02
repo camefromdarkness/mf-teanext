@@ -15,6 +15,12 @@ type TeaInput = {
   unit: string;
   description: string;
   details: [string, string][];
+  sellByWeight: boolean;
+  gramVariants: {
+    weightGrams: number;
+    price: number;
+    moyskladAssortmentId: string;
+  }[];
   images: {
     url: string;
     alt: string;
@@ -23,10 +29,42 @@ type TeaInput = {
   }[];
 };
 
+function isGramVariantInput(
+  value: unknown,
+): value is TeaInput["gramVariants"][number] {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "weightGrams" in value &&
+    Number.isSafeInteger(value.weightGrams) &&
+    (value.weightGrams as number) >= 1 &&
+    (value.weightGrams as number) <= 10_000 &&
+    "price" in value &&
+    Number.isSafeInteger(value.price) &&
+    (value.price as number) >= 1 &&
+    (value.price as number) <= 10_000_000 &&
+    "moyskladAssortmentId" in value &&
+    typeof value.moyskladAssortmentId === "string" &&
+    /^[0-9a-f-]{36}$/i.test(value.moyskladAssortmentId)
+  );
+}
+
 function parseTeaInput(value: unknown): TeaInput | null {
   if (typeof value !== "object" || value === null) return null;
   const input = value as Record<string, unknown>;
   const requiredText = ["type", "name", "shortDesc", "unit", "description"];
+  const sellByWeight = input.sellByWeight;
+  if (
+    !Array.isArray(input.gramVariants) ||
+    !input.gramVariants.every(isGramVariantInput)
+  ) {
+    return null;
+  }
+  const gramVariants = input.gramVariants;
+  const weightGrams = gramVariants.map((variant) => variant.weightGrams);
+  const variantAssortmentIds = gramVariants.map(
+    (variant) => variant.moyskladAssortmentId,
+  );
   if (
     requiredText.some(
       (key) =>
@@ -38,14 +76,18 @@ function parseTeaInput(value: unknown): TeaInput | null {
     (input.shortDesc as string).length > 300 ||
     (input.unit as string).length > 60 ||
     (input.description as string).length > 10_000 ||
-    typeof input.moyskladAssortmentId !== "string" ||
-    !/^[0-9a-f-]{36}$/i.test(input.moyskladAssortmentId) ||
+    !(
+      input.moyskladAssortmentId === null ||
+      (typeof input.moyskladAssortmentId === "string" &&
+        /^[0-9a-f-]{36}$/i.test(input.moyskladAssortmentId))
+    ) ||
     !Number.isSafeInteger(input.price) ||
     (input.price as number) < 1 ||
     (input.price as number) > 10_000_000 ||
     !Number.isInteger(input.discountPercent) ||
     (input.discountPercent as number) < 0 ||
     (input.discountPercent as number) > 100 ||
+    typeof sellByWeight !== "boolean" ||
     (input.id !== undefined &&
       (!Number.isSafeInteger(input.id) || (input.id as number) < 1)) ||
     !Array.isArray(input.details) ||
@@ -58,6 +100,13 @@ function parseTeaInput(value: unknown): TeaInput | null {
           (part) => typeof part === "string" && part.length <= 300,
         ),
     ) ||
+    gramVariants.length > 30 ||
+    (sellByWeight &&
+      (gramVariants.length === 0 || input.moyskladAssortmentId !== null)) ||
+    (!sellByWeight &&
+      (gramVariants.length > 0 || typeof input.moyskladAssortmentId !== "string")) ||
+    new Set(weightGrams).size !== gramVariants.length ||
+    new Set(variantAssortmentIds).size !== gramVariants.length ||
     !Array.isArray(input.images) ||
     input.images.length < 1 ||
     input.images.length > 30
@@ -87,7 +136,7 @@ function parseTeaInput(value: unknown): TeaInput | null {
 
   return {
     ...(input.id === undefined ? {} : { id: input.id as number }),
-    moyskladAssortmentId: input.moyskladAssortmentId as string,
+    moyskladAssortmentId: input.moyskladAssortmentId as string | null,
     type: (input.type as string).trim(),
     name: (input.name as string).trim(),
     shortDesc: (input.shortDesc as string).trim(),
@@ -96,6 +145,8 @@ function parseTeaInput(value: unknown): TeaInput | null {
     unit: (input.unit as string).trim(),
     description: (input.description as string).trim(),
     details: input.details as [string, string][],
+    sellByWeight,
+    gramVariants,
     images,
   };
 }
@@ -117,8 +168,13 @@ export async function POST(request: Request) {
       typeof body === "object" &&
       body !== null &&
       (!("moyskladAssortmentId" in body) ||
-        typeof body.moyskladAssortmentId !== "string" ||
-        !/^[0-9a-f-]{36}$/i.test(body.moyskladAssortmentId))
+        !("gramVariants" in body) ||
+        !Array.isArray(body.gramVariants) ||
+        !("sellByWeight" in body) ||
+        typeof body.sellByWeight !== "boolean" ||
+        (!body.sellByWeight &&
+          (typeof body.moyskladAssortmentId !== "string" ||
+            !/^[0-9a-f-]{36}$/i.test(body.moyskladAssortmentId))))
     ) {
       return NextResponse.json(
         { error: "Выберите позицию МойСклад для этого товара." },
@@ -140,10 +196,33 @@ export async function POST(request: Request) {
     unit: input.unit,
     description: input.description,
     details: input.details as Prisma.InputJsonValue,
+    sellByWeight: input.sellByWeight,
   };
 
   try {
     const tea = await prisma.$transaction(async (transaction) => {
+      const selectedAssortmentIds = [
+        ...(input.moyskladAssortmentId ? [input.moyskladAssortmentId] : []),
+        ...input.gramVariants.map((variant) => variant.moyskladAssortmentId),
+      ];
+      const duplicateLink = await transaction.tea.findFirst({
+        where: {
+          ...(input.id ? { id: { not: input.id } } : {}),
+          OR: [
+            { moyskladAssortmentId: { in: selectedAssortmentIds } },
+            {
+              gramVariants: {
+                some: { moyskladAssortmentId: { in: selectedAssortmentIds } },
+              },
+            },
+          ],
+        },
+        select: { id: true },
+      });
+      if (duplicateLink) {
+        throw new Error("MOYSKLAD_PRODUCT_ALREADY_LINKED");
+      }
+
       const saved = input.id
         ? await transaction.tea.update({
             where: { id: input.id },
@@ -171,15 +250,35 @@ export async function POST(request: Request) {
           sortOrder,
         })),
       });
+      await transaction.teaGramVariant.deleteMany({ where: { teaId: saved.id } });
+      if (input.gramVariants.length > 0) {
+        await transaction.teaGramVariant.createMany({
+          data: input.gramVariants.map((variant) => ({
+            teaId: saved.id,
+            weightGrams: variant.weightGrams,
+            price: variant.price,
+            moyskladAssortmentId: variant.moyskladAssortmentId,
+          })),
+        });
+      }
 
       return transaction.tea.findUniqueOrThrow({
         where: { id: saved.id },
-        include: { images: { orderBy: { sortOrder: "asc" } } },
+        include: {
+          images: { orderBy: { sortOrder: "asc" } },
+          gramVariants: { orderBy: { weightGrams: "asc" } },
+        },
       });
     });
 
     return NextResponse.json(toTea(tea));
   } catch (error) {
+    if (error instanceof Error && error.message === "MOYSKLAD_PRODUCT_ALREADY_LINKED") {
+      return NextResponse.json(
+        { error: "Эта позиция МойСклад уже привязана к другой карточке или граммовке." },
+        { status: 409 },
+      );
+    }
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
@@ -228,7 +327,10 @@ export async function PATCH(request: Request) {
     const record = await prisma.tea.update({
       where: { id: body.id as number },
       data: { isActive: body.isActive },
-      include: { images: { orderBy: { sortOrder: "asc" } } },
+      include: {
+        images: { orderBy: { sortOrder: "asc" } },
+        gramVariants: { orderBy: { weightGrams: "asc" } },
+      },
     });
     return NextResponse.json(toTea(record));
   } catch (error) {

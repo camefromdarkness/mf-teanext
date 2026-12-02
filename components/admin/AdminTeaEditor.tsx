@@ -5,9 +5,11 @@ import type { FormEvent, Dispatch, SetStateAction } from "react";
 import type {
   AdminTea,
   Draft,
+  GramVariantDraft,
   MediaImage,
   MoyskladProduct,
 } from "@/components/admin/types";
+import MoyskladVariantPicker from "@/components/admin/MoyskladVariantPicker";
 
 type Props = {
   teas: AdminTea[];
@@ -71,6 +73,17 @@ export default function AdminTeaEditor({
   requestDeleteTea,
 }: Props) {
   const editing = selectedId !== "";
+  const hasGramVariants = draft.sellByWeight;
+  const canSaveMoyskladLinks = hasGramVariants
+    ? draft.gramVariants.length > 0 && draft.gramVariants.every(
+        (variant) =>
+          /^\d+$/.test(variant.weightGrams) &&
+          Number(variant.weightGrams) > 0 &&
+          /^\d+$/.test(variant.price) &&
+          Number(variant.price) > 0 &&
+          Boolean(variant.moyskladAssortmentId),
+      )
+    : Boolean(draft.moyskladAssortmentId);
 
   return (
     <form className="admin-editor" onSubmit={saveTea}>
@@ -114,19 +127,21 @@ export default function AdminTeaEditor({
             />
           )}
         </label>
-        <label>
-          Цена, ₽
-          <input
-            type="number"
-            min="1"
-            step="1"
-            value={draft.price}
-            onChange={(event) =>
-              setDraft((current) => ({ ...current, price: event.target.value }))
-            }
-            required
-          />
-        </label>
+        {!hasGramVariants && (
+          <label>
+            Цена, ₽
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={draft.price}
+              onChange={(event) =>
+                setDraft((current) => ({ ...current, price: event.target.value }))
+              }
+              required
+            />
+          </label>
+        )}
         <label>
           Скидка, %
           <input
@@ -165,17 +180,41 @@ export default function AdminTeaEditor({
           required
         />
       </label>
-      <label>
-        Единица продажи
+      <label className="admin-weight-toggle">
         <input
-          value={draft.unit}
-          onChange={(event) =>
-            setDraft((current) => ({ ...current, unit: event.target.value }))
-          }
-          required
+          type="checkbox"
+          checked={draft.sellByWeight}
+          disabled={busy || (draft.sellByWeight && draft.gramVariants.length > 0)}
+          onChange={(event) => {
+            const enabled = event.target.checked;
+            if (enabled) clearMoyskladItem();
+            setDraft((current) => ({
+              ...current,
+              sellByWeight: enabled,
+              ...(enabled ? { moyskladAssortmentId: null } : {}),
+            }));
+          }}
         />
+        Продавать этот чай отдельными фасовками по граммовкам
       </label>
-      <div className="admin-moysklad-link">
+      {draft.sellByWeight && draft.gramVariants.length > 0 && (
+        <p className="admin-image-hint">
+          Чтобы вернуться к продаже обычной позиции, сначала удалите все фасовки.
+        </p>
+      )}
+      {!hasGramVariants && (
+        <label>
+          Единица продажи
+          <input
+            value={draft.unit}
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, unit: event.target.value }))
+            }
+            required
+          />
+        </label>
+      )}
+      {!hasGramVariants && <div className="admin-moysklad-link">
         <label>
           Позиция в МойСклад
           <input
@@ -253,7 +292,123 @@ export default function AdminTeaEditor({
           moyskladProducts.length === 0 && (
             <p role="status">Подходящих товаров не найдено.</p>
           )}
-      </div>
+      </div>}
+      {hasGramVariants && (
+        <section className="admin-gram-variants">
+            <div>
+              <h3>Продажа по граммовкам</h3>
+              <p>
+                Для каждой фасовки укажите цену и отдельный товар МойСклад. Его
+                остаток должен быть в готовых упаковках: например, товар «Блин — 25
+                г», 1 шт. Указанная выше скидка применяется ко всем фасовкам.
+              </p>
+            </div>
+            {draft.gramVariants.map((variant, index) => (
+              <div className="admin-gram-variant" key={`variant-${index}`}>
+                <div className="admin-fields-grid">
+                  <label>
+                    Вес, г
+                    <input
+                      type="number"
+                      min="1"
+                      max="10000"
+                      step="1"
+                      value={variant.weightGrams}
+                      onChange={(event) =>
+                        setDraft((current) => ({
+                          ...current,
+                          gramVariants: current.gramVariants.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, weightGrams: event.target.value }
+                              : item,
+                          ),
+                        }))
+                      }
+                      required
+                    />
+                  </label>
+                  <label>
+                    Цена за упаковку, ₽
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={variant.price}
+                      onChange={(event) =>
+                        setDraft((current) => ({
+                          ...current,
+                          gramVariants: current.gramVariants.map((item, itemIndex) =>
+                            itemIndex === index
+                              ? { ...item, price: event.target.value }
+                              : item,
+                          ),
+                        }))
+                      }
+                      required
+                    />
+                  </label>
+                </div>
+                <MoyskladVariantPicker
+                  value={variant.moyskladAssortmentId}
+                  disabled={busy}
+                  onChange={(product) =>
+                    setDraft((current) => ({
+                      ...current,
+                      gramVariants: current.gramVariants.map((item, itemIndex) =>
+                        itemIndex === index
+                          ? {
+                              ...item,
+                              moyskladAssortmentId: product?.id ?? null,
+                            }
+                          : item,
+                      ),
+                    }))
+                  }
+                />
+                <button
+                  type="button"
+                  className="admin-delete-button"
+                  disabled={busy}
+                  onClick={() =>
+                    setDraft((current) => ({
+                      ...current,
+                      gramVariants: current.gramVariants.filter(
+                        (_, itemIndex) => itemIndex !== index,
+                      ),
+                    }))
+                  }
+                >
+                  Удалить граммовку
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className="admin-secondary-button"
+              disabled={busy}
+              onClick={() => {
+                if (!hasGramVariants) {
+                  clearMoyskladItem();
+                  setDraft((current) => ({ ...current, sellByWeight: true }));
+                }
+                setDraft((current) => ({
+                  ...current,
+                  moyskladAssortmentId: null,
+                  gramVariants: [
+                    ...current.gramVariants,
+                    {
+                      weightGrams: "",
+                      price: "",
+                      moyskladAssortmentId: null,
+                    } satisfies GramVariantDraft,
+                  ],
+                }));
+              }}
+            >
+              Добавить граммовку
+            </button>
+        </section>
+      )}
       <label>
         Описание
         <textarea
@@ -423,15 +578,17 @@ export default function AdminTeaEditor({
           ))}
         </div>
       )}
-      {!draft.moyskladAssortmentId && (
+      {!canSaveMoyskladLinks && (
         <p className="admin-error" role="alert">
-          Чтобы сохранить товар, сначала свяжите его с позицией МойСклад.
+          {hasGramVariants
+            ? "Заполните вес и цену каждой фасовки и свяжите её с отдельной позицией МойСклад."
+            : "Чтобы сохранить товар, сначала свяжите его с позицией МойСклад."}
         </p>
       )}
       <button
         className="admin-save-button"
         type="submit"
-        disabled={busy || !draft.moyskladAssortmentId}
+        disabled={busy || !canSaveMoyskladLinks}
       >
         {busy ? "Сохранение…" : "Сохранить чай"}
       </button>

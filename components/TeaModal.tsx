@@ -2,24 +2,33 @@
 
 import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react";
 import type { Tea } from "@/data/teas";
-import { discountedPrice, formatPrice, getTeaImages } from "@/components/TeaCard";
+import {
+  discountedPrice,
+  formatPrice,
+  getTeaImages,
+  originalPrice,
+} from "@/components/TeaCard";
 
 type TeaModalProps = {
   tea: Tea | null;
   slide: number;
   quantity: number;
+  selectedWeight: number | null;
+  onWeightChange: (weight: number) => void;
   onSlideChange: (slide: number) => void;
   onCloseStart: () => void;
   onClose: () => void;
-  onAdd: (tea: Tea) => void;
-  onDecrease: (tea: Tea) => void;
-  onIncrease: (tea: Tea) => void;
+  onAdd: (tea: Tea, weightGrams?: number) => void;
+  onDecrease: (tea: Tea, weightGrams?: number) => void;
+  onIncrease: (tea: Tea, weightGrams?: number) => void;
 };
 
 export default function TeaModal({
   tea,
   slide,
   quantity,
+  selectedWeight,
+  onWeightChange,
   onSlideChange,
   onCloseStart,
   onClose,
@@ -68,13 +77,32 @@ export default function TeaModal({
   if (!tea) return null;
 
   const images = getTeaImages(tea);
-  const availableStock = tea.availableStock;
+  const selectedVariant = tea.gramVariants.find(
+    (variant) => variant.weightGrams === selectedWeight,
+  );
+  const displayedVariant =
+    selectedVariant ??
+    [...tea.gramVariants].sort((a, b) => a.price - b.price)[0];
+  const availableStock = tea.sellByWeight
+    ? selectedVariant?.availableStock
+    : tea.availableStock;
   const hasStockData =
     typeof availableStock === "number" && Number.isFinite(availableStock);
   const maximumQuantity = hasStockData
     ? Math.max(0, Math.floor(availableStock))
     : 0;
-  const isOutOfStock = hasStockData && maximumQuantity === 0;
+  const allGramVariantsOutOfStock =
+    tea.sellByWeight &&
+    tea.gramVariants.length > 0 &&
+    tea.gramVariants.every(
+      (variant) =>
+        typeof variant.availableStock === "number" &&
+        Number.isFinite(variant.availableStock) &&
+        variant.availableStock < 1,
+    );
+  const isOutOfStock = tea.sellByWeight
+    ? allGramVariantsOutOfStock
+    : hasStockData && maximumQuantity === 0;
   const quantityLimitReached = !hasStockData || quantity >= maximumQuantity;
   const nextSlide = (direction: number) => {
     onSlideChange((slide + direction + images.length) % images.length);
@@ -238,17 +266,58 @@ export default function TeaModal({
           <div className="modal-price">
             {tea.discountPercent > 0 && (
               <span className="modal-price-old sale-original-price">
-                {formatPrice(tea.price)} {tea.unit}
+                {formatPrice(
+                  tea.sellByWeight && displayedVariant
+                    ? originalPrice(tea, displayedVariant.weightGrams)
+                    : tea.price,
+                )}{" "}
+                {tea.sellByWeight
+                  ? `за ${displayedVariant?.weightGrams ?? ""} г`
+                  : tea.unit}
               </span>
             )}
             <span className="modal-price-current">
-              <span>{formatPrice(discountedPrice(tea))}</span>
-              <span className="unit">{tea.unit}</span>
+              <span>
+                {tea.sellByWeight && displayedVariant
+                  ? formatPrice(discountedPrice(tea, displayedVariant.weightGrams))
+                  : formatPrice(discountedPrice(tea))}
+              </span>
+              <span className="unit">
+                {tea.sellByWeight
+                  ? `за ${displayedVariant?.weightGrams ?? ""} г`
+                  : tea.unit}
+              </span>
             </span>
           </div>
         </div>
         <div className="modal-content">
           <p className="description">{tea.description}</p>
+          {tea.sellByWeight && (
+            <fieldset className="gram-options">
+              <legend>Выберите фасовку</legend>
+              {tea.gramVariants.map((variant) => {
+                const hasVariantStock =
+                  typeof variant.availableStock === "number" &&
+                  Number.isFinite(variant.availableStock);
+                const variantOutOfStock =
+                  hasVariantStock && variant.availableStock! < 1;
+                return (
+                  <button
+                    type="button"
+                    className={`gram-option${selectedWeight === variant.weightGrams ? " active" : ""}`}
+                    key={variant.weightGrams}
+                    disabled={!hasVariantStock || variantOutOfStock}
+                    aria-pressed={selectedWeight === variant.weightGrams}
+                    onClick={() => onWeightChange(variant.weightGrams)}
+                  >
+                    <strong>{variant.weightGrams} г</strong>
+                    <span>{formatPrice(discountedPrice(tea, variant.weightGrams))} ₽</span>
+                    {variantOutOfStock && <small>Нет в наличии</small>}
+                  </button>
+                );
+              })}
+            </fieldset>
+          )}
           <div className="details">
             <h4>Характеристики</h4>
             <ul>
@@ -264,8 +333,12 @@ export default function TeaModal({
             <button
               type="button"
               className={`add-to-cart-btn${isOutOfStock ? " out-of-stock" : ""}`}
-              disabled={!hasStockData || isOutOfStock}
-              onClick={() => onAdd(tea)}
+              disabled={
+                tea.sellByWeight
+                  ? !selectedVariant || !hasStockData || isOutOfStock
+                  : !hasStockData || isOutOfStock
+              }
+              onClick={() => onAdd(tea, selectedWeight ?? undefined)}
             >
               {isOutOfStock
                 ? "Нет в наличии"
@@ -276,7 +349,7 @@ export default function TeaModal({
               <button
                 type="button"
                 aria-label="Уменьшить количество"
-                onClick={() => onDecrease(tea)}
+                onClick={() => onDecrease(tea, selectedWeight ?? undefined)}
               >
                 −
               </button>
@@ -285,7 +358,7 @@ export default function TeaModal({
                 type="button"
                 aria-label="Увеличить количество"
                 disabled={quantityLimitReached}
-                onClick={() => onIncrease(tea)}
+                onClick={() => onIncrease(tea, selectedWeight ?? undefined)}
               >
                 +
               </button>

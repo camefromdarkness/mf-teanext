@@ -81,13 +81,26 @@ model Tea {
   unit                 String
   description          String     @db.Text
   details              Json
+  sellByWeight         Boolean    @default(false)
   isActive             Boolean    @default(true)
   sortOrder            Int        @default(0)
   images               TeaImage[]
+  gramVariants         TeaGramVariant[]
   createdAt            DateTime   @default(now())
   updatedAt            DateTime   @updatedAt
 
   @@index([isActive, sortOrder])
+}
+
+model TeaGramVariant {
+  id                   Int    @id @default(autoincrement())
+  teaId                Int
+  weightGrams          Int
+  price                Int
+  moyskladAssortmentId String @unique
+  tea                  Tea    @relation(fields: [teaId], references: [id], onDelete: Cascade)
+
+  @@unique([teaId, weightGrams])
 }
 
 model TeaImage {
@@ -135,6 +148,7 @@ model OrderItem {
   moyskladAssortmentId String?
   teaName              String
   teaUnit              String
+  weightGrams          Int?
   quantity             Int
   unitPrice            Int
   order                Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)

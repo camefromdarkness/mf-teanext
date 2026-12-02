@@ -1,13 +1,29 @@
-import type { Tea, TeaImage } from "@/data/teas";
+import type { Tea, TeaGramVariant, TeaImage } from "@/data/teas";
 
 export type AdminTea = Tea & { isActive: boolean };
 export type StaffRole = "MANAGER" | "ADMIN" | "SUPER_ADMIN";
 export type Draft = Omit<
   Tea,
-  "id" | "images" | "isActive" | "sortOrder" | "discountPercent" | "availableStock"
+  | "id"
+  | "images"
+  | "isActive"
+  | "sortOrder"
+  | "discountPercent"
+  | "availableStock"
+  | "gramVariants"
 > & {
   images: TeaImage[];
   discountPercent: string;
+  gramVariants: GramVariantDraft[];
+};
+
+export type GramVariantDraft = Omit<
+  TeaGramVariant,
+  "weightGrams" | "price" | "availableStock" | "moyskladAssortmentId"
+> & {
+  weightGrams: string;
+  price: string;
+  moyskladAssortmentId: string | null;
 };
 
 export type MoyskladProduct = { id: string; name: string; code: string };
@@ -57,10 +73,12 @@ export const EMPTY_DRAFT: Draft = {
   shortDesc: "",
   price: "",
   discountPercent: "20",
+  sellByWeight: false,
   unit: "₽ / 50г",
   description: "",
   details: [],
   images: [],
+  gramVariants: [],
 };
 
 export function draftFromTea(tea: AdminTea): Draft {
@@ -75,5 +93,11 @@ export function draftFromTea(tea: AdminTea): Draft {
     description: tea.description,
     details: tea.details,
     images: tea.images,
+    sellByWeight: tea.sellByWeight,
+    gramVariants: tea.gramVariants.map((variant) => ({
+      weightGrams: String(variant.weightGrams),
+      price: String(variant.price),
+      moyskladAssortmentId: variant.moyskladAssortmentId,
+    })),
   };
 }

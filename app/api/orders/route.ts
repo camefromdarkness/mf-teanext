@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma";
 type CartItemInput = {
   id: number;
   quantity: number;
+  weightGrams?: number;
 };
 
 function isCartItemInput(value: unknown): value is CartItemInput {
@@ -25,24 +26,41 @@ function isCartItemInput(value: unknown): value is CartItemInput {
     "quantity" in value &&
     Number.isInteger(value.quantity) &&
     (value.quantity as number) >= 1 &&
-    (value.quantity as number) <= 99
+    (value.quantity as number) <= 99 &&
+    (!("weightGrams" in value) ||
+      (Number.isSafeInteger(value.weightGrams) &&
+        (value.weightGrams as number) >= 1 &&
+        (value.weightGrams as number) <= 10_000))
   );
 }
 
 function cartMatchesOrder(
   items: CartItemInput[],
-  orderItems: { teaId: number | null; quantity: number }[],
+  orderItems: {
+    teaId: number | null;
+    weightGrams: number | null;
+    quantity: number;
+  }[],
 ) {
   if (orderItems.some((item) => item.teaId === null)) return false;
-  const requested = [...items].sort((a, b) => a.id - b.id);
+  const requested = [...items].sort(
+    (a, b) => a.id - b.id || (a.weightGrams ?? 0) - (b.weightGrams ?? 0),
+  );
   const saved = [...orderItems]
-    .map((item) => ({ id: item.teaId as number, quantity: item.quantity }))
-    .sort((a, b) => a.id - b.id);
+    .map((item) => ({
+      id: item.teaId as number,
+      weightGrams: item.weightGrams ?? undefined,
+      quantity: item.quantity,
+    }))
+    .sort(
+      (a, b) => a.id - b.id || (a.weightGrams ?? 0) - (b.weightGrams ?? 0),
+    );
   return (
     requested.length === saved.length &&
     requested.every(
       (item, index) =>
         item.id === saved[index].id &&
+        item.weightGrams === saved[index].weightGrams &&
         item.quantity === saved[index].quantity,
     )
   );
@@ -143,7 +161,11 @@ export async function POST(request: Request) {
     );
   }
 
-  if (new Set(items.map((item) => item.id)).size !== items.length) {
+  if (
+    new Set(
+      items.map((item) => `${item.id}:${item.weightGrams ?? "unit"}`),
+    ).size !== items.length
+  ) {
     return NextResponse.json(
       { error: "В корзине есть повторяющиеся товары. Обновите страницу." },
       { status: 400 },
@@ -232,39 +254,52 @@ export async function POST(request: Request) {
           price: true,
           discountPercent: true,
           moyskladAssortmentId: true,
+          sellByWeight: true,
+          gramVariants: {
+            select: {
+              weightGrams: true,
+              price: true,
+              moyskladAssortmentId: true,
+            },
+          },
         },
       });
-      if (teas.length !== items.length) {
+      if (teas.length !== new Set(items.map((item) => item.id)).size) {
         return NextResponse.json(
           { error: "Один из товаров больше недоступен. Обновите корзину." },
           { status: 409 },
         );
       }
-      if (teas.some((tea) => !tea.moyskladAssortmentId)) {
-        return NextResponse.json(
-          {
-            error:
-              "У одного из товаров не настроена связь с МойСклад. Сообщите администратору магазина.",
-            code: "MOYSKLAD_PRODUCT_NOT_LINKED",
-          },
-          { status: 409 },
-        );
-      }
-
       const teaById = new Map(teas.map((tea) => [tea.id, tea]));
       const preparedItems = items.map((item) => {
         const tea = teaById.get(item.id);
-        if (!tea?.moyskladAssortmentId) {
-          throw new Error("Состав заказа не совпал с каталогом.");
+        const variant = item.weightGrams === undefined
+          ? null
+          : tea?.gramVariants.find(
+              (option) => option.weightGrams === item.weightGrams,
+            );
+        const assortmentId = tea?.sellByWeight
+          ? variant?.moyskladAssortmentId
+          : tea?.moyskladAssortmentId;
+        if (
+          !tea ||
+          (tea.sellByWeight && (!variant || item.weightGrams === undefined)) ||
+          (!tea.sellByWeight && item.weightGrams !== undefined) ||
+          !assortmentId
+        ) {
+          throw new StockChangedError(
+            "Одна из выбранных фасовок больше недоступна. Обновите каталог.",
+          );
         }
         return {
           teaId: tea.id,
-          moyskladAssortmentId: tea.moyskladAssortmentId,
+          weightGrams: item.weightGrams ?? null,
+          moyskladAssortmentId: assortmentId,
           teaName: tea.name,
-          teaUnit: tea.unit,
+          teaUnit: tea.sellByWeight ? `${item.weightGrams} г` : tea.unit,
           quantity: item.quantity,
           unitPrice: Math.round(
-            tea.price * (1 - tea.discountPercent / 100),
+            (variant?.price ?? tea.price) * (1 - tea.discountPercent / 100),
           ),
         };
       });
