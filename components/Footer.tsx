@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Footer() {
   return (
     <footer>
@@ -8,6 +10,8 @@ export default function Footer() {
             Ищете настоящий китайский чай, который дарит вкус, энергию и
             удовольствие? Добро пожаловать в Moon Flower Tea.
           </p>
+          <Link href="/terms">Условия пользования</Link>
+          <Link href="/privacy">Обработка персональных данных</Link>
         </div>
         <div className="footer-block">
           <h3>Контакты</h3>
