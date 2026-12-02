@@ -1652,21 +1652,37 @@
         }
 
         .account-link {
-            position: static;
-            width: max-content;
-            height: auto;
-            margin: 14px auto 0;
+            position: absolute;
+            top: 17px;
+            right: auto;
+            left: 17px;
+            width: 38px;
+            height: 38px;
             justify-content: center;
-            padding: 8px 13px;
+            padding: 0;
+            border-color: #3c3320;
+            background: linear-gradient(145deg, #15120d, #080808);
+            color: #d6bd7f;
+            box-shadow: 0 5px 16px rgba(0, 0, 0, 0.45);
         }
 
         .account-link span {
-            position: static;
-            width: auto;
-            height: auto;
-            overflow: visible;
-            clip: auto;
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
             white-space: nowrap;
+        }
+
+        .account-link:hover {
+            transform: translateY(-1px);
+            background: #1b170d;
+        }
+
+        .account-link:focus-visible {
+            outline: 2px solid #d6bd7f;
+            outline-offset: 3px;
         }
 
         .account-link svg { width: 18px; height: 18px; }

@@ -10,6 +10,10 @@ import {
 } from "@/lib/moysklad";
 import { normalizeRussianPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
+import {
+  LEGAL_DOCUMENTS_VERSION,
+  PERSONAL_DATA_CONSENT_VERSION,
+} from "@/lib/legal-consent";
 
 type CartItemInput = {
   id: number;
@@ -195,7 +199,12 @@ export async function POST(request: Request) {
   try {
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { name: true, phoneNumber: true },
+      select: {
+        name: true,
+        phoneNumber: true,
+        legalDocsVersion: true,
+        personalDataConsentVersion: true,
+      },
     });
     if (!user) {
       return NextResponse.json(
@@ -208,6 +217,19 @@ export async function POST(request: Request) {
         {
           error: "Добавьте номер телефона в профиле — он нужен для связи по заказу.",
           code: "PROFILE_REQUIRED",
+        },
+        { status: 409 },
+      );
+    }
+    if (
+      user.legalDocsVersion !== LEGAL_DOCUMENTS_VERSION ||
+      user.personalDataConsentVersion !== PERSONAL_DATA_CONSENT_VERSION
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Перед оформлением заказа подтвердите ознакомление с условиями и согласие на обработку данных в профиле.",
+          code: "LEGAL_ACCEPTANCE_REQUIRED",
         },
         { status: 409 },
       );

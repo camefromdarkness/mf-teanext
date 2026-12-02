@@ -16,6 +16,10 @@ import {
   getTeaStockUsage,
   getTeaWeightOptions,
 } from "@/lib/tea-pricing";
+import {
+  LEGAL_DOCUMENTS_VERSION,
+  PERSONAL_DATA_CONSENT_VERSION,
+} from "@/lib/legal-consent";
 
 type CartModalProps = {
   open: boolean;
@@ -31,6 +35,8 @@ type CartModalProps = {
 type CheckoutProfile = {
   name: string | null;
   phoneNumber: string | null;
+  legalDocsVersion: string | null;
+  personalDataConsentVersion: string | null;
 };
 
 function pluralize(count: number) {
@@ -105,6 +111,9 @@ export default function CartModal({
       (stockUsageByTea.get(tea.id) ?? 0) > stock + 1e-8
     );
   });
+  const hasCurrentLegalAcceptance =
+    profile?.legalDocsVersion === LEGAL_DOCUMENTS_VERSION &&
+    profile.personalDataConsentVersion === PERSONAL_DATA_CONSENT_VERSION;
 
   useEffect(() => {
     if (!open) return;
@@ -130,11 +139,23 @@ export default function CartModal({
           !("name" in result) ||
           !(typeof result.name === "string" || result.name === null) ||
           !("phoneNumber" in result) ||
-          !(typeof result.phoneNumber === "string" || result.phoneNumber === null)
+          !(typeof result.phoneNumber === "string" || result.phoneNumber === null) ||
+          !("legalDocsVersion" in result) ||
+          !(typeof result.legalDocsVersion === "string" || result.legalDocsVersion === null) ||
+          !("personalDataConsentVersion" in result) ||
+          !(
+            typeof result.personalDataConsentVersion === "string" ||
+            result.personalDataConsentVersion === null
+          )
         ) {
           throw new Error("Сервер вернул некорректные данные профиля.");
         }
-        setProfile({ name: result.name, phoneNumber: result.phoneNumber });
+        setProfile({
+          name: result.name,
+          phoneNumber: result.phoneNumber,
+          legalDocsVersion: result.legalDocsVersion,
+          personalDataConsentVersion: result.personalDataConsentVersion,
+        });
         setProfileStatus("ready");
       })
       .catch((error: unknown) => {
@@ -167,7 +188,12 @@ export default function CartModal({
   }
 
   async function checkout() {
-    if (!lines.length || profileStatus !== "ready" || !profile?.phoneNumber) return;
+    if (
+      !lines.length ||
+      profileStatus !== "ready" ||
+      !profile?.phoneNumber ||
+      !hasCurrentLegalAcceptance
+    ) return;
     setSubmitting(true);
     setCheckoutState(null);
     try {
@@ -232,6 +258,11 @@ export default function CartModal({
               }
             : code === "PROFILE_REQUIRED"
               ? { href: "/account", linkLabel: "Добавить телефон в профиле" }
+              : code === "LEGAL_ACCEPTANCE_REQUIRED"
+                ? {
+                    href: "/account",
+                    linkLabel: "Подтвердить согласия в профиле",
+                  }
               : {}),
         });
         return;
@@ -460,15 +491,26 @@ export default function CartModal({
           {profileStatus === "ready" && profile && (
             <div className="cart-profile-fields">
               {profile.phoneNumber ? (
-                <label>
-                  Телефон для заказа
-                  <input
-                    type="tel"
-                    autoComplete="tel"
-                    value={profile.phoneNumber}
-                    readOnly
-                  />
-                </label>
+                <>
+                  <label>
+                    Телефон для заказа
+                    <input
+                      type="tel"
+                      autoComplete="tel"
+                      value={profile.phoneNumber}
+                      readOnly
+                    />
+                  </label>
+                  {!hasCurrentLegalAcceptance && (
+                    <p className="cart-profile-message" role="alert">
+                      Для оформления заказа подтвердите ознакомление с
+                      документами и согласие на обработку данных в профиле.{" "}
+                      <Link href="/account">
+                        Открыть профиль и подтвердить
+                      </Link>
+                    </p>
+                  )}
+                </>
               ) : (
                 <p>
                   Добавьте номер телефона в личном кабинете для оформления
@@ -514,7 +556,8 @@ export default function CartModal({
                 submitting ||
                 hasUnavailableQuantity ||
                 profileStatus !== "ready" ||
-                !profile?.phoneNumber
+                !profile?.phoneNumber ||
+                !hasCurrentLegalAcceptance
               }
               onClick={checkout}
             >
