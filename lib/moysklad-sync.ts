@@ -95,14 +95,10 @@ async function refreshStockSnapshot() {
     where: { isActive: true },
     select: {
       moyskladAssortmentId: true,
-      gramVariants: { select: { moyskladAssortmentId: true } },
     },
   });
   const assortmentIds = teas.flatMap((tea) =>
-    [
-      ...(tea.moyskladAssortmentId ? [tea.moyskladAssortmentId] : []),
-      ...tea.gramVariants.map((variant) => variant.moyskladAssortmentId),
-    ],
+    tea.moyskladAssortmentId ? [tea.moyskladAssortmentId] : [],
   );
   const stock = await getMoyskladAvailableStock(assortmentIds);
   const fetchedAt = new Date();

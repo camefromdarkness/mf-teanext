@@ -9,6 +9,11 @@ import TeaCard from "@/components/TeaCard";
 import TeaModal from "@/components/TeaModal";
 import type { Tea } from "@/data/teas";
 import type { CartLine } from "@/components/types";
+import {
+  getStockUnitsPerTea,
+  getTeaStockUsage,
+  getTeaWeightOptions,
+} from "@/lib/tea-pricing";
 
 const CART_STORAGE_KEY = "tea_cart";
 const CART_UPDATED_EVENT = "moon-flower-cart-updated";
@@ -44,14 +49,16 @@ function parseCart(snapshot: string, teas: Tea[]): CartLine[] {
     return [];
   }
 
-  return parsed.flatMap((item: unknown) => {
+  const remainingStock = new Map<number, number>();
+  const result: CartLine[] = [];
+  for (const item of parsed) {
     if (
       typeof item !== "object" ||
       item === null ||
       !("id" in item) ||
       !("quantity" in item)
     ) {
-      return [];
+      continue;
     }
 
     const { id, quantity } = item;
@@ -69,35 +76,54 @@ function parseCart(snapshot: string, teas: Tea[]): CartLine[] {
       ("weightGrams" in item &&
         (!Number.isInteger(weightGrams) || (weightGrams ?? 0) < 1))
     ) {
-      return [];
+      continue;
     }
 
     const tea = teas.find((item) => item.id === id);
-    const variant = tea?.gramVariants.find(
-      (item) => item.weightGrams === weightGrams,
-    );
+    const optionExists = tea?.sellByWeight &&
+      getTeaWeightOptions(tea).some((option) => option.weightGrams === weightGrams);
     if (
       !tea ||
-      (tea.sellByWeight && !variant) ||
+      (tea.sellByWeight && !optionExists) ||
       (!tea.sellByWeight && weightGrams !== undefined)
     ) {
-      return [];
+      continue;
     }
-    const availableStock = tea.sellByWeight
-      ? variant?.availableStock
-      : tea.availableStock;
-    if (typeof availableStock === "number" && Number.isFinite(availableStock)) {
+    const availableStock = tea.availableStock;
+    const stockCost = getStockUnitsPerTea(tea, weightGrams);
+    if (
+      typeof availableStock === "number" &&
+      Number.isFinite(availableStock) &&
+      Number.isFinite(stockCost)
+    ) {
+      const remaining =
+        remainingStock.get(id) ?? Math.max(0, availableStock);
       const cappedQuantity = Math.min(
         quantity,
-        Math.max(0, Math.floor(availableStock)),
+        Math.floor((remaining + 1e-8) / stockCost),
       );
-      return cappedQuantity > 0
-        ? [{ id, quantity: cappedQuantity, ...(weightGrams ? { weightGrams } : {}) }]
-        : [];
+      if (cappedQuantity > 0) {
+        remainingStock.set(id, remaining - cappedQuantity * stockCost);
+        result.push({
+          id,
+          quantity: cappedQuantity,
+          ...(weightGrams ? { weightGrams } : {}),
+        });
+      } else {
+        remainingStock.set(id, remaining);
+      }
+      continue;
     }
+    result.push({ id, quantity, ...(weightGrams ? { weightGrams } : {}) });
+  }
+  return result;
+}
 
-    return [{ id, quantity, ...(weightGrams ? { weightGrams } : {}) }];
-  });
+function getTeaCartStockUsage(tea: Tea, cart: CartLine[]) {
+  return getTeaStockUsage(
+    tea,
+    cart.filter((line) => line.id === tea.id),
+  );
 }
 
 function updateCart(
@@ -143,10 +169,7 @@ export default function TeaStore({
           typeof payload !== "object" || payload === null ||
           !("stocks" in payload) || !Array.isArray(payload.stocks)
         ) return;
-        const stockByTeaId = new Map<
-          number,
-          { availableStock: number | null; variants: Map<number, number | null> }
-        >();
+        const stockByTeaId = new Map<number, number | null>();
         for (const entry of payload.stocks) {
           if (
             typeof entry === "object" && entry !== null &&
@@ -154,26 +177,7 @@ export default function TeaStore({
             "availableStock" in entry &&
             (typeof entry.availableStock === "number" || entry.availableStock === null)
           ) {
-            const variants = new Map<number, number | null>();
-            if ("gramVariants" in entry && Array.isArray(entry.gramVariants)) {
-              for (const variant of entry.gramVariants) {
-                if (
-                  typeof variant === "object" &&
-                  variant !== null &&
-                  "weightGrams" in variant &&
-                  typeof variant.weightGrams === "number" &&
-                  "availableStock" in variant &&
-                  (typeof variant.availableStock === "number" ||
-                    variant.availableStock === null)
-                ) {
-                  variants.set(variant.weightGrams, variant.availableStock);
-                }
-              }
-            }
-            stockByTeaId.set(entry.id, {
-              availableStock: entry.availableStock,
-              variants,
-            });
+            stockByTeaId.set(entry.id, entry.availableStock);
           }
         }
         if (!active) return;
@@ -181,14 +185,7 @@ export default function TeaStore({
           stockByTeaId.has(tea.id)
             ? {
                 ...tea,
-                availableStock:
-                  stockByTeaId.get(tea.id)?.availableStock ?? null,
-                gramVariants: tea.gramVariants.map((variant) => ({
-                  ...variant,
-                  availableStock:
-                    stockByTeaId.get(tea.id)?.variants.get(variant.weightGrams) ??
-                    null,
-                })),
+                availableStock: stockByTeaId.get(tea.id) ?? null,
               }
             : tea,
         ));
@@ -239,16 +236,10 @@ export default function TeaStore({
   }, [activeType, search, currentTeas]);
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
   const linkedTeas = currentTeas.filter(
-    (tea) =>
-      tea.moyskladAssortmentId ||
-      tea.gramVariants.some((variant) => variant.moyskladAssortmentId),
+    (tea) => tea.moyskladAssortmentId,
   );
   const hasFreshStockData = linkedTeas.some((tea) =>
-    tea.sellByWeight
-      ? tea.gramVariants.some(
-          (variant) => typeof variant.availableStock === "number",
-        )
-      : typeof tea.availableStock === "number",
+    typeof tea.availableStock === "number",
   );
   const stockUnavailable = linkedTeas.length > 0 && !hasFreshStockData;
 
@@ -274,24 +265,26 @@ export default function TeaStore({
     weightGrams?: number,
   ) => {
     updateCart(currentTeas, (current) => {
-      const variant = tea.gramVariants.find(
-        (item) => item.weightGrams === weightGrams,
-      );
-      if (tea.sellByWeight && !variant) return current;
+      if (
+        tea.sellByWeight &&
+        !getTeaWeightOptions(tea).some((option) => option.weightGrams === weightGrams)
+      ) return current;
       const existing = current.find(
         (item) =>
           item.id === tea.id && item.weightGrams === weightGrams,
       );
       if (!existing && difference < 1) return current;
-      const availableStock = tea.sellByWeight
-        ? variant?.availableStock
-        : tea.availableStock;
-      const maximumQuantity =
-        availableStock === null || availableStock === undefined
-          ? 0
-          : Math.max(0, Math.floor(availableStock));
       const quantity = (existing?.quantity ?? 0) + difference;
-      if (quantity > maximumQuantity) return current;
+      const availableStock = tea.availableStock;
+      const usedWithoutExisting =
+        getTeaCartStockUsage(tea, current) -
+        (existing?.quantity ?? 0) * getStockUnitsPerTea(tea, weightGrams);
+      const requestedUsage =
+        usedWithoutExisting + quantity * getStockUnitsPerTea(tea, weightGrams);
+      if (
+        typeof availableStock !== "number" ||
+        requestedUsage > availableStock + 1e-8
+      ) return current;
       if (quantity <= 0) {
         return current.filter(
           (item) =>
@@ -317,13 +310,14 @@ export default function TeaStore({
     setSelectedTea(tea);
     setSelectedWeight(
       tea.sellByWeight
-        ? tea.gramVariants.find(
-            (variant) => variant.weightGrams === preferredWeight,
-          )?.weightGrams ?? tea.gramVariants.find(
-            (variant) =>
-              typeof variant.availableStock === "number" &&
-              variant.availableStock > 0,
-          )?.weightGrams ?? tea.gramVariants[0]?.weightGrams ?? null
+        ? getTeaWeightOptions(tea).find(
+            (option) => option.weightGrams === preferredWeight,
+          )?.weightGrams ?? getTeaWeightOptions(tea).find(
+            (option) =>
+              typeof tea.availableStock === "number" &&
+              tea.availableStock + 1e-8 >=
+                getStockUnitsPerTea(tea, option.weightGrams),
+          )?.weightGrams ?? null
         : null,
     );
     setTeaClosing(false);
@@ -360,6 +354,7 @@ export default function TeaStore({
                     .reduce((sum, item) => sum + item.quantity, 0)
                 }
                 onOpen={openTea}
+                stockUsed={getTeaCartStockUsage(tea, cart)}
                 onAdd={(item) => changeQuantity(item, 1)}
                 onDecrease={(item) => changeQuantity(item, -1)}
                 onIncrease={(item) => changeQuantity(item, 1)}
@@ -395,6 +390,7 @@ export default function TeaStore({
           )?.quantity ?? 0
         }
         selectedWeight={selectedWeight}
+        stockUsed={selectedTea ? getTeaCartStockUsage(selectedTea, cart) : 0}
         onWeightChange={setSelectedWeight}
         onSlideChange={setActiveSlide}
         onCloseStart={() => setTeaClosing(true)}
@@ -414,49 +410,14 @@ export default function TeaStore({
         onClose={() => setCartOpen(false)}
         onOpenTea={openTea}
         onQuantityChange={(id, quantity, weightGrams) => {
-            const tea = currentTeas.find((item) => item.id === id);
-            if (!tea) return;
-            const variant = tea.gramVariants.find(
-              (item) => item.weightGrams === weightGrams,
-            );
-            if (tea.sellByWeight && !variant) return;
-            const availableStock = tea.sellByWeight
-              ? variant?.availableStock
-              : tea.availableStock;
-            const maximumQuantity =
-              availableStock === null || availableStock === undefined
-                ? 0
-                : Math.max(0, Math.floor(availableStock));
-            updateCart(currentTeas, (current) => {
-              const existing = current.find(
-                (item) => item.id === id && item.weightGrams === weightGrams,
-              );
-              if (quantity <= 0) {
-                return current.filter(
-                  (item) => item.id !== id || item.weightGrams !== weightGrams,
-                );
-              }
-              if (
-                quantity > maximumQuantity &&
-                quantity >= (existing?.quantity ?? 0)
-              ) {
-                return current;
-              }
-              const alreadyExists = current.some(
-                (item) => item.id === id && item.weightGrams === weightGrams,
-              );
-              return alreadyExists
-                ? current.map((item) =>
-                    item.id === id && item.weightGrams === weightGrams
-                      ? { ...item, quantity }
-                      : item,
-                  )
-                : [
-                    ...current,
-                    { id, quantity, ...(weightGrams ? { weightGrams } : {}) },
-                  ];
-            });
-          }}
+          const tea = currentTeas.find((item) => item.id === id);
+          if (!tea) return;
+          const existingQuantity =
+            cart.find(
+              (item) => item.id === id && item.weightGrams === weightGrams,
+            )?.quantity ?? 0;
+          changeQuantity(tea, quantity - existingQuantity, weightGrams);
+        }}
         onOrderCreated={() => updateCart(currentTeas, () => [])}
         />
     </>

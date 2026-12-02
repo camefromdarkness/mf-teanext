@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:moysklad-limiter": "node --experimental-strip-types --test lib/moysklad-rate-limiter.test.mjs",
+    "test:tea-pricing": "node --experimental-strip-types --test lib/tea-pricing.test.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",

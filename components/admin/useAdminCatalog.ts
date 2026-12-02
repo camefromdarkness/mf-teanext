@@ -142,20 +142,22 @@ export default function useAdminCatalog(initialTeas: AdminTea[]) {
     event.preventDefault();
     if (
       (draft.sellByWeight &&
-        (draft.gramVariants.length === 0 ||
+        (!/^\d+$/.test(draft.wholeWeightGrams) ||
+          Number(draft.wholeWeightGrams) < 1 ||
+          draft.gramVariants.length === 0 ||
           draft.gramVariants.some(
             (variant) =>
               !/^\d+$/.test(variant.weightGrams) ||
               Number(variant.weightGrams) < 1 ||
+              Number(variant.weightGrams) >= Number(draft.wholeWeightGrams) ||
               !/^\d+$/.test(variant.price) ||
-              Number(variant.price) < 1 ||
-              !variant.moyskladAssortmentId,
+              Number(variant.price) < 1,
           ))) ||
-      (!draft.sellByWeight && !draft.moyskladAssortmentId)
+      !draft.moyskladAssortmentId
     ) {
       setError(
         draft.sellByWeight
-          ? "Укажите вес, цену и позицию МойСклад для каждой фасовки."
+          ? "Укажите связь с МойСклад, вес целого блина и корректные веса и цены фасовок."
           : "Сначала выберите позицию в МойСклад.",
       );
       return;
@@ -175,13 +177,13 @@ export default function useAdminCatalog(initialTeas: AdminTea[]) {
         body: JSON.stringify({
           ...(editing ? { id: Number(selectedId) } : {}),
           ...draft,
-          price: draft.sellByWeight
-            ? Math.min(...draft.gramVariants.map((variant) => Number(variant.price)))
-            : Number(draft.price),
+          price: Number(draft.price),
           discountPercent: Number(draft.discountPercent),
-          unit: draft.sellByWeight ? "упаковка" : draft.unit,
+          unit: draft.unit,
+          wholeWeightGrams: draft.sellByWeight
+            ? Number(draft.wholeWeightGrams)
+            : null,
           gramVariants: draft.gramVariants.map((variant) => ({
-            ...variant,
             weightGrams: Number(variant.weightGrams),
             price: Number(variant.price),
           })),

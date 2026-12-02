@@ -1,11 +1,18 @@
 import Image from "next/image";
 import type { Tea } from "@/data/teas";
+import {
+  getTeaStockUsage,
+  getTeaWeightOptions,
+  getTeaOriginalPrice,
+  getTeaPrice,
+} from "@/lib/tea-pricing";
 
 type TeaCardProps = {
   tea: Tea;
   quantity: number;
   priority?: boolean;
   animationDelay?: string;
+  stockUsed: number;
   onOpen: (tea: Tea) => void;
   onAdd: (tea: Tea) => void;
   onDecrease: (tea: Tea) => void;
@@ -25,14 +32,11 @@ export function getTeaImages(tea: Tea) {
 }
 
 export function originalPrice(tea: Tea, weightGrams?: number) {
-  if (tea.sellByWeight && weightGrams !== undefined) {
-    return tea.gramVariants.find((variant) => variant.weightGrams === weightGrams)?.price ?? 0;
-  }
-  return Number(tea.price);
+  return getTeaOriginalPrice(tea, weightGrams);
 }
 
 export function discountedPrice(tea: Tea, weightGrams?: number) {
-  return Math.round(originalPrice(tea, weightGrams) * (1 - tea.discountPercent / 100));
+  return getTeaPrice(tea, weightGrams);
 }
 
 export function formatPrice(price: number | string) {
@@ -44,6 +48,7 @@ export default function TeaCard({
   quantity,
   priority = false,
   animationDelay,
+  stockUsed,
   onOpen,
   onAdd,
   onDecrease,
@@ -52,37 +57,32 @@ export default function TeaCard({
   const availableStock = tea.availableStock;
   const hasStockData =
     typeof availableStock === "number" && Number.isFinite(availableStock);
-  const maximumQuantity = hasStockData
-    ? Math.max(0, Math.floor(availableStock))
-    : 0;
-  const hasAvailableGramVariant = tea.gramVariants.some(
-    (variant) =>
-      typeof variant.availableStock === "number" &&
-      Number.isFinite(variant.availableStock) &&
-      variant.availableStock >= 1,
-  );
-  const allGramVariantsOutOfStock =
-    tea.sellByWeight &&
-    tea.gramVariants.length > 0 &&
-    tea.gramVariants.every(
-      (variant) =>
-        typeof variant.availableStock === "number" &&
-        Number.isFinite(variant.availableStock) &&
-        variant.availableStock < 1,
+  const maximumQuantity = hasStockData ? Math.max(0, Math.floor(availableStock)) : 0;
+  const options = tea.sellByWeight ? getTeaWeightOptions(tea) : [];
+  const hasAvailableGramVariant =
+    hasStockData &&
+    options.some(
+      (option) =>
+        availableStock - stockUsed + 1e-8 >=
+        getTeaStockUsage(tea, [
+          { quantity: 1, weightGrams: option.weightGrams },
+        ]),
     );
   const isOutOfStock = tea.sellByWeight
-    ? allGramVariantsOutOfStock
+    ? hasStockData && !hasAvailableGramVariant
     : hasStockData && maximumQuantity === 0;
   const quantityLimitReached = !hasStockData || quantity >= maximumQuantity;
-  const displayVariant = tea.sellByWeight
-    ? [...tea.gramVariants].sort((a, b) => a.price - b.price)[0]
+  const displayOption = tea.sellByWeight
+    ? [...options].sort((a, b) => a.price - b.price)[0]
     : undefined;
-  const displayOriginalPrice = displayVariant
-    ? displayVariant.price
-    : Number(tea.price);
-  const displayPrice = Math.round(
-    displayOriginalPrice * (1 - tea.discountPercent / 100),
+  const displayOriginalPrice = getTeaOriginalPrice(
+    tea,
+    displayOption?.weightGrams,
   );
+  const displayPrice = getTeaPrice(tea, displayOption?.weightGrams);
+  const displayHasDiscount =
+    tea.discountPercent > 0 &&
+    (!tea.sellByWeight || displayOption?.isWholeCake === true);
 
   return (
     <article
@@ -112,7 +112,11 @@ export default function TeaCard({
           loading={priority ? "eager" : "lazy"}
         />
         {tea.discountPercent > 0 && (
-          <span className="discount-badge">−{tea.discountPercent}%</span>
+          <span className="discount-badge">
+            {tea.sellByWeight
+              ? `−${tea.discountPercent}% на целый блин`
+              : `−${tea.discountPercent}%`}
+          </span>
         )}
         {isOutOfStock && (
           <span className="stock-status-badge">Нет в наличии</span>
@@ -123,13 +127,13 @@ export default function TeaCard({
         <p className="short-desc">{tea.shortDesc}</p>
         <div className="product-bottom">
           <div className="price">
-            {tea.discountPercent > 0 && (
+            {displayHasDiscount && (
               <span className="price-old sale-original-price">
                 {tea.sellByWeight ? "от " : ""}
                 {formatPrice(displayOriginalPrice)}
                 <span className="unit">
                   {tea.sellByWeight
-                    ? ` / ${displayVariant?.weightGrams ?? ""} г`
+                    ? ` / ${displayOption?.weightGrams ?? ""} г`
                     : tea.unit}
                 </span>
               </span>
@@ -139,7 +143,7 @@ export default function TeaCard({
               {formatPrice(displayPrice)}
               <span className="unit">
                 {tea.sellByWeight
-                  ? ` / ${displayVariant?.weightGrams ?? ""} г`
+                  ? ` / ${displayOption?.weightGrams ?? ""} г`
                   : tea.unit}
               </span>
             </span>
@@ -152,10 +156,10 @@ export default function TeaCard({
                 disabled={!hasAvailableGramVariant}
                 onClick={() => onOpen(tea)}
               >
-                {allGramVariantsOutOfStock ? "Нет в наличии" : "Выбрать вес"}
+                {isOutOfStock ? "Нет в наличии" : "Выбрать вес"}
               </button>
               {quantity > 0 && (
-                <small>В корзине: {quantity} уп.</small>
+                <small>В корзине: {quantity} шт.</small>
               )}
             </div>
           ) : (

@@ -12,6 +12,10 @@ import {
   getTeaImages,
   originalPrice,
 } from "@/components/TeaCard";
+import {
+  getTeaStockUsage,
+  getTeaWeightOptions,
+} from "@/lib/tea-pricing";
 
 type CartModalProps = {
   open: boolean;
@@ -64,11 +68,11 @@ export default function CartModal({
   const lines = cart.flatMap((line) => {
     const tea = teas.find((item) => item.id === line.id);
     if (!tea) return [];
-    const variant = tea.gramVariants.find(
-      (item) => item.weightGrams === line.weightGrams,
+    const optionExists = getTeaWeightOptions(tea).some(
+      (option) => option.weightGrams === line.weightGrams,
     );
-    if (tea.sellByWeight && !variant) return [];
-    return [{ ...line, tea, variant }];
+    if (tea.sellByWeight && !optionExists) return [];
+    return [{ ...line, tea }];
   });
   const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
   const total = lines.reduce(
@@ -81,17 +85,26 @@ export default function CartModal({
       sum + originalPrice(line.tea, line.weightGrams) * line.quantity,
     0,
   );
-  const hasDiscount = lines.some((line) => line.tea.discountPercent > 0);
-  const hasUnavailableQuantity = lines.some(
-    ({ tea, variant, quantity }) => {
-      const stock = tea.sellByWeight ? variant?.availableStock : tea.availableStock;
-      return (
-        stock === null ||
-        stock === undefined ||
-        quantity > Math.max(0, Math.floor(stock))
-      );
-    },
+  const hasDiscount = lines.some(
+    (line) =>
+      line.tea.discountPercent > 0 &&
+      (!line.tea.sellByWeight ||
+        line.weightGrams === line.tea.wholeWeightGrams),
   );
+  const stockUsageByTea = new Map<number, number>();
+  for (const tea of teas) {
+    const teaLines = lines.filter((line) => line.tea.id === tea.id);
+    if (teaLines.length > 0) {
+      stockUsageByTea.set(tea.id, getTeaStockUsage(tea, teaLines));
+    }
+  }
+  const hasUnavailableQuantity = lines.some(({ tea }) => {
+    const stock = tea.availableStock;
+    return (
+      typeof stock !== "number" ||
+      (stockUsageByTea.get(tea.id) ?? 0) > stock + 1e-8
+    );
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -262,7 +275,10 @@ export default function CartModal({
             throw new Error("Сервер вернул некорректный состав заказа.");
           }
           const itemTotal = item.unitPrice * item.quantity;
-          return `${index + 1}. ${item.name} — ${item.quantity} шт. × ${formatPrice(item.unitPrice)} ₽ ${item.unit} = ${formatPrice(itemTotal)} ₽`;
+          const unit = item.unit.endsWith("г")
+            ? ` (${item.unit})`
+            : ` ${item.unit}`;
+          return `${index + 1}. ${item.name} — ${item.quantity} × ${formatPrice(item.unitPrice)} ₽${unit} = ${formatPrice(itemTotal)} ₽`;
         }),
         "",
         `Итого: ${formatPrice(result.total)} ₽`,
@@ -341,10 +357,14 @@ export default function CartModal({
               </div>
             </div>
           ) : (
-            lines.map(({ tea, variant, quantity, weightGrams }) => {
-              const availableStock = tea.sellByWeight
-                ? variant?.availableStock
-                : tea.availableStock;
+            lines.map(({ tea, quantity, weightGrams }) => {
+              const availableStock = tea.availableStock;
+              const canIncrease =
+                typeof availableStock === "number" &&
+                availableStock -
+                  (stockUsageByTea.get(tea.id) ?? 0) +
+                  1e-8 >=
+                  (getTeaStockUsage(tea, [{ quantity: 1, weightGrams }]));
               return (
               <div className="cart-item" key={`${tea.id}:${weightGrams ?? "unit"}`}>
                 <div className="cart-item-image">
@@ -365,7 +385,9 @@ export default function CartModal({
                     {tea.sellByWeight ? ` — ${weightGrams} г` : ""}
                   </button>
                   <div className="cart-item-price-row">
-                    {tea.discountPercent > 0 && (
+                    {tea.discountPercent > 0 &&
+                      (!tea.sellByWeight ||
+                        weightGrams === tea.wholeWeightGrams) && (
                       <span className="cart-item-price sale-original-price">
                         {formatPrice(originalPrice(tea, weightGrams) * quantity)} ₽
                       </span>
@@ -389,9 +411,7 @@ export default function CartModal({
                     type="button"
                     className="cart-qty-btn"
                     aria-label={`Увеличить количество «${tea.name}»`}
-                    disabled={availableStock === null ||
-                      availableStock === undefined ||
-                      quantity >= Math.max(0, Math.floor(availableStock))}
+                    disabled={!canIncrease}
                     onClick={() => onQuantityChange(tea.id, quantity + 1, weightGrams)}
                   >
                     +

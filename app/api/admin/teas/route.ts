@@ -6,7 +6,7 @@ import { toTea } from "@/lib/teas";
 
 type TeaInput = {
   id?: number;
-  moyskladAssortmentId: string | null;
+  moyskladAssortmentId: string;
   type: string;
   name: string;
   shortDesc: string;
@@ -16,10 +16,10 @@ type TeaInput = {
   description: string;
   details: [string, string][];
   sellByWeight: boolean;
+  wholeWeightGrams: number | null;
   gramVariants: {
     weightGrams: number;
     price: number;
-    moyskladAssortmentId: string;
   }[];
   images: {
     url: string;
@@ -42,10 +42,7 @@ function isGramVariantInput(
     "price" in value &&
     Number.isSafeInteger(value.price) &&
     (value.price as number) >= 1 &&
-    (value.price as number) <= 10_000_000 &&
-    "moyskladAssortmentId" in value &&
-    typeof value.moyskladAssortmentId === "string" &&
-    /^[0-9a-f-]{36}$/i.test(value.moyskladAssortmentId)
+    (value.price as number) <= 10_000_000
   );
 }
 
@@ -62,9 +59,6 @@ function parseTeaInput(value: unknown): TeaInput | null {
   }
   const gramVariants = input.gramVariants;
   const weightGrams = gramVariants.map((variant) => variant.weightGrams);
-  const variantAssortmentIds = gramVariants.map(
-    (variant) => variant.moyskladAssortmentId,
-  );
   if (
     requiredText.some(
       (key) =>
@@ -76,11 +70,8 @@ function parseTeaInput(value: unknown): TeaInput | null {
     (input.shortDesc as string).length > 300 ||
     (input.unit as string).length > 60 ||
     (input.description as string).length > 10_000 ||
-    !(
-      input.moyskladAssortmentId === null ||
-      (typeof input.moyskladAssortmentId === "string" &&
-        /^[0-9a-f-]{36}$/i.test(input.moyskladAssortmentId))
-    ) ||
+    typeof input.moyskladAssortmentId !== "string" ||
+    !/^[0-9a-f-]{36}$/i.test(input.moyskladAssortmentId) ||
     !Number.isSafeInteger(input.price) ||
     (input.price as number) < 1 ||
     (input.price as number) > 10_000_000 ||
@@ -88,6 +79,11 @@ function parseTeaInput(value: unknown): TeaInput | null {
     (input.discountPercent as number) < 0 ||
     (input.discountPercent as number) > 100 ||
     typeof sellByWeight !== "boolean" ||
+    (sellByWeight
+      ? !Number.isSafeInteger(input.wholeWeightGrams) ||
+        (input.wholeWeightGrams as number) < 1 ||
+        (input.wholeWeightGrams as number) > 10_000
+      : input.wholeWeightGrams !== null) ||
     (input.id !== undefined &&
       (!Number.isSafeInteger(input.id) || (input.id as number) < 1)) ||
     !Array.isArray(input.details) ||
@@ -102,11 +98,10 @@ function parseTeaInput(value: unknown): TeaInput | null {
     ) ||
     gramVariants.length > 30 ||
     (sellByWeight &&
-      (gramVariants.length === 0 || input.moyskladAssortmentId !== null)) ||
-    (!sellByWeight &&
-      (gramVariants.length > 0 || typeof input.moyskladAssortmentId !== "string")) ||
+      (gramVariants.length === 0 ||
+        gramVariants.some((variant) => variant.weightGrams >= (input.wholeWeightGrams as number)))) ||
+    (!sellByWeight && gramVariants.length > 0) ||
     new Set(weightGrams).size !== gramVariants.length ||
-    new Set(variantAssortmentIds).size !== gramVariants.length ||
     !Array.isArray(input.images) ||
     input.images.length < 1 ||
     input.images.length > 30
@@ -136,7 +131,7 @@ function parseTeaInput(value: unknown): TeaInput | null {
 
   return {
     ...(input.id === undefined ? {} : { id: input.id as number }),
-    moyskladAssortmentId: input.moyskladAssortmentId as string | null,
+    moyskladAssortmentId: input.moyskladAssortmentId as string,
     type: (input.type as string).trim(),
     name: (input.name as string).trim(),
     shortDesc: (input.shortDesc as string).trim(),
@@ -146,6 +141,7 @@ function parseTeaInput(value: unknown): TeaInput | null {
     description: (input.description as string).trim(),
     details: input.details as [string, string][],
     sellByWeight,
+    wholeWeightGrams: input.wholeWeightGrams as number | null,
     gramVariants,
     images,
   };
@@ -172,9 +168,8 @@ export async function POST(request: Request) {
         !Array.isArray(body.gramVariants) ||
         !("sellByWeight" in body) ||
         typeof body.sellByWeight !== "boolean" ||
-        (!body.sellByWeight &&
-          (typeof body.moyskladAssortmentId !== "string" ||
-            !/^[0-9a-f-]{36}$/i.test(body.moyskladAssortmentId))))
+        typeof body.moyskladAssortmentId !== "string" ||
+        !/^[0-9a-f-]{36}$/i.test(body.moyskladAssortmentId))
     ) {
       return NextResponse.json(
         { error: "Выберите позицию МойСклад для этого товара." },
@@ -197,25 +192,15 @@ export async function POST(request: Request) {
     description: input.description,
     details: input.details as Prisma.InputJsonValue,
     sellByWeight: input.sellByWeight,
+    wholeWeightGrams: input.wholeWeightGrams,
   };
 
   try {
     const tea = await prisma.$transaction(async (transaction) => {
-      const selectedAssortmentIds = [
-        ...(input.moyskladAssortmentId ? [input.moyskladAssortmentId] : []),
-        ...input.gramVariants.map((variant) => variant.moyskladAssortmentId),
-      ];
       const duplicateLink = await transaction.tea.findFirst({
         where: {
           ...(input.id ? { id: { not: input.id } } : {}),
-          OR: [
-            { moyskladAssortmentId: { in: selectedAssortmentIds } },
-            {
-              gramVariants: {
-                some: { moyskladAssortmentId: { in: selectedAssortmentIds } },
-              },
-            },
-          ],
+          moyskladAssortmentId: input.moyskladAssortmentId,
         },
         select: { id: true },
       });
@@ -257,7 +242,6 @@ export async function POST(request: Request) {
             teaId: saved.id,
             weightGrams: variant.weightGrams,
             price: variant.price,
-            moyskladAssortmentId: variant.moyskladAssortmentId,
           })),
         });
       }
@@ -275,7 +259,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof Error && error.message === "MOYSKLAD_PRODUCT_ALREADY_LINKED") {
       return NextResponse.json(
-        { error: "Эта позиция МойСклад уже привязана к другой карточке или граммовке." },
+        { error: "Эта позиция МойСклад уже привязана к другой карточке." },
         { status: 409 },
       );
     }

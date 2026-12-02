@@ -10,8 +10,6 @@ export type TeaImage = {
 export type TeaGramVariant = {
   weightGrams: number;
   price: number;
-  moyskladAssortmentId: string;
-  availableStock?: number | null;
 };
 
 export type Tea = {
@@ -28,6 +26,7 @@ export type Tea = {
   details: [string, string][];
   images: TeaImage[];
   sellByWeight: boolean;
+  wholeWeightGrams: number | null;
   gramVariants: TeaGramVariant[];
   isActive: boolean;
   sortOrder: number;

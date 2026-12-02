@@ -39,10 +39,10 @@ export function toTea(record: TeaRecord): Tea {
     description: record.description,
     details,
     sellByWeight: record.sellByWeight,
+    wholeWeightGrams: record.wholeWeightGrams,
     gramVariants: record.gramVariants.map((variant) => ({
       weightGrams: variant.weightGrams,
       price: variant.price,
-      moyskladAssortmentId: variant.moyskladAssortmentId,
     })),
     isActive: record.isActive,
     sortOrder: record.sortOrder,
@@ -60,10 +60,7 @@ export function toTea(record: TeaRecord): Tea {
 export async function getTeas() {
   const teas = (await findTeas(false)).map(toTea);
   const assortmentIds = teas.flatMap((tea) =>
-    [
-      ...(tea.moyskladAssortmentId ? [tea.moyskladAssortmentId] : []),
-      ...tea.gramVariants.map((variant) => variant.moyskladAssortmentId),
-    ],
+    tea.moyskladAssortmentId ? [tea.moyskladAssortmentId] : [],
   );
   const storeId = process.env.MOYSKLAD_STORE_ID?.trim();
   const snapshots =
@@ -88,12 +85,6 @@ export async function getTeas() {
       tea.moyskladAssortmentId && stockByAssortmentId.has(tea.moyskladAssortmentId)
         ? stockByAssortmentId.get(tea.moyskladAssortmentId) ?? 0
         : null,
-    gramVariants: tea.gramVariants.map((variant) => ({
-      ...variant,
-      availableStock: stockByAssortmentId.has(variant.moyskladAssortmentId)
-        ? stockByAssortmentId.get(variant.moyskladAssortmentId) ?? 0
-        : null,
-    })),
   }));
 }
 export async function getAllTeas() {

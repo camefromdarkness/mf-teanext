@@ -10,20 +10,21 @@ export type Draft = Omit<
   | "sortOrder"
   | "discountPercent"
   | "availableStock"
+  | "wholeWeightGrams"
   | "gramVariants"
 > & {
   images: TeaImage[];
   discountPercent: string;
+  wholeWeightGrams: string;
   gramVariants: GramVariantDraft[];
 };
 
 export type GramVariantDraft = Omit<
   TeaGramVariant,
-  "weightGrams" | "price" | "availableStock" | "moyskladAssortmentId"
+  "weightGrams" | "price"
 > & {
   weightGrams: string;
   price: string;
-  moyskladAssortmentId: string | null;
 };
 
 export type MoyskladProduct = { id: string; name: string; code: string };
@@ -74,7 +75,8 @@ export const EMPTY_DRAFT: Draft = {
   price: "",
   discountPercent: "20",
   sellByWeight: false,
-  unit: "₽ / 50г",
+  wholeWeightGrams: "",
+  unit: "шт",
   description: "",
   details: [],
   images: [],
@@ -94,10 +96,10 @@ export function draftFromTea(tea: AdminTea): Draft {
     details: tea.details,
     images: tea.images,
     sellByWeight: tea.sellByWeight,
+    wholeWeightGrams: tea.wholeWeightGrams ? String(tea.wholeWeightGrams) : "",
     gramVariants: tea.gramVariants.map((variant) => ({
       weightGrams: String(variant.weightGrams),
       price: String(variant.price),
-      moyskladAssortmentId: variant.moyskladAssortmentId,
     })),
   };
 }

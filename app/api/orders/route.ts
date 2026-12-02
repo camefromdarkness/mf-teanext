@@ -70,9 +70,16 @@ function validateAvailableStock(
   items: { assortmentId: string; quantity: number }[],
   stock: Map<string, number>,
 ) {
+  const requiredByAssortment = new Map<string, number>();
   for (const item of items) {
-    const available = Math.floor(stock.get(item.assortmentId) ?? 0);
-    if (item.quantity > available) {
+    requiredByAssortment.set(
+      item.assortmentId,
+      (requiredByAssortment.get(item.assortmentId) ?? 0) + item.quantity,
+    );
+  }
+  for (const [assortmentId, required] of requiredByAssortment) {
+    const available = stock.get(assortmentId) ?? 0;
+    if (required > available + 1e-8) {
       throw new StockChangedError(
         "Остаток одного из товаров изменился. Обновите каталог и проверьте корзину.",
         stock,
@@ -255,11 +262,11 @@ export async function POST(request: Request) {
           discountPercent: true,
           moyskladAssortmentId: true,
           sellByWeight: true,
+          wholeWeightGrams: true,
           gramVariants: {
             select: {
               weightGrams: true,
               price: true,
-              moyskladAssortmentId: true,
             },
           },
         },
@@ -278,14 +285,16 @@ export async function POST(request: Request) {
           : tea?.gramVariants.find(
               (option) => option.weightGrams === item.weightGrams,
             );
-        const assortmentId = tea?.sellByWeight
-          ? variant?.moyskladAssortmentId
-          : tea?.moyskladAssortmentId;
+        const isWholeCake =
+          tea?.sellByWeight && item.weightGrams === tea.wholeWeightGrams;
         if (
           !tea ||
-          (tea.sellByWeight && (!variant || item.weightGrams === undefined)) ||
+          (tea.sellByWeight &&
+            (!tea.wholeWeightGrams ||
+              item.weightGrams === undefined ||
+              (!isWholeCake && !variant))) ||
           (!tea.sellByWeight && item.weightGrams !== undefined) ||
-          !assortmentId
+          !tea.moyskladAssortmentId
         ) {
           throw new StockChangedError(
             "Одна из выбранных фасовок больше недоступна. Обновите каталог.",
@@ -294,12 +303,20 @@ export async function POST(request: Request) {
         return {
           teaId: tea.id,
           weightGrams: item.weightGrams ?? null,
-          moyskladAssortmentId: assortmentId,
+          moyskladAssortmentId: tea.moyskladAssortmentId,
           teaName: tea.name,
           teaUnit: tea.sellByWeight ? `${item.weightGrams} г` : tea.unit,
           quantity: item.quantity,
+          moyskladQuantity: tea.sellByWeight
+            ? item.quantity * (item.weightGrams! / tea.wholeWeightGrams!)
+            : item.quantity,
           unitPrice: Math.round(
-            (variant?.price ?? tea.price) * (1 - tea.discountPercent / 100),
+            (isWholeCake || !tea.sellByWeight
+              ? tea.price
+              : variant!.price) *
+              (isWholeCake || !tea.sellByWeight
+                ? 1 - tea.discountPercent / 100
+                : 1),
           ),
         };
       });
@@ -343,9 +360,17 @@ export async function POST(request: Request) {
             const stockByAssortmentId = new Map(
               recentSnapshots.map((snapshot) => [snapshot.assortmentId, snapshot.availableStock]),
             );
+            const requiredByAssortment = new Map<string, number>();
             for (const item of preparedItems) {
-              const available = stockByAssortmentId.get(item.moyskladAssortmentId);
-              if (available !== undefined && item.quantity > Math.floor(available)) {
+              requiredByAssortment.set(
+                item.moyskladAssortmentId,
+                (requiredByAssortment.get(item.moyskladAssortmentId) ?? 0) +
+                  item.moyskladQuantity,
+              );
+            }
+            for (const [assortmentId, required] of requiredByAssortment) {
+              const available = stockByAssortmentId.get(assortmentId);
+              if (available !== undefined && required > available + 1e-8) {
                 throw new StockChangedError(
                   "По последним данным склада этого количества нет. Обновите каталог и проверьте корзину.",
                 );
@@ -403,7 +428,11 @@ export async function POST(request: Request) {
       if (!moyskladOrder) {
         const orderItems = currentOrder.items.map((item) => {
           if (!item.moyskladAssortmentId) throw new MoyskladError("У заказа нет сохранённой связи с товаром МойСклад.");
-          return { assortmentId: item.moyskladAssortmentId, quantity: item.quantity, unitPrice: item.unitPrice };
+          return {
+            assortmentId: item.moyskladAssortmentId,
+            quantity: item.moyskladQuantity ?? item.quantity,
+            unitPrice: item.unitPrice,
+          };
         });
         const stock = await getMoyskladAvailableStock(
           orderItems.map((item) => item.assortmentId),
