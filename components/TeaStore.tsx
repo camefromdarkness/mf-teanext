@@ -8,6 +8,7 @@ import SearchFilters from "@/components/SearchFilters";
 import TeaCard from "@/components/TeaCard";
 import TeaModal from "@/components/TeaModal";
 import type { Tea } from "@/data/teas";
+import type { SaleBannerSettings } from "@/data/sale-banner";
 import type { CartLine } from "@/components/types";
 import {
   getStockUnitsPerTea,
@@ -142,9 +143,11 @@ function updateCart(
 export default function TeaStore({
   teas,
   autoCancelHours,
+  saleBanner,
 }: {
   teas: Tea[];
   autoCancelHours: number;
+  saleBanner: SaleBannerSettings;
 }) {
   const [currentTeas, setCurrentTeas] = useState(teas);
   const [search, setSearch] = useState("");
@@ -327,7 +330,11 @@ export default function TeaStore({
 
   return (
     <>
-      <Header cartCount={cartCount} onOpenCart={() => setCartOpen(true)} />
+      <Header
+        cartCount={cartCount}
+        onOpenCart={() => setCartOpen(true)}
+        saleBanner={saleBanner}
+      />
       <main>
         {stockUnavailable && (
           <p className="cart-stock-warning" role="status">

@@ -198,7 +198,12 @@ export default function AdminTeaEditor({
             }));
           }}
         />
-        Продавать этот чай отдельными фасовками по граммовкам
+        <span className="admin-weight-toggle-copy">
+          <strong>Продажа целым блином и порциями</strong>
+          <small id="weight-sale-help">
+            Включите, чтобы настроить вес целого блина и варианты фасовок ниже.
+          </small>
+        </span>
       </label>
       {draft.sellByWeight && draft.gramVariants.length > 0 && (
         <p className="admin-image-hint">

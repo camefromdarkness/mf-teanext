@@ -65,16 +65,17 @@
     .sale-announcement {
         margin: 22px auto 0;
         max-width: 700px;
+        color: var(--sale-text, #ffffff);
     }
 
     .sale-marquee {
         overflow: hidden;
         margin: 0 auto;
-        border: 1px solid rgba(174, 126, 255, 0.62);
+        border: 1px solid var(--sale-accent, #d6bd7f);
         border-radius: 6px;
-        background: linear-gradient(90deg, #100c17, #21152b 50%, #100c17);
+        background: var(--sale-bg, #100c17);
         padding: 12px 0;
-        box-shadow: 0 0 10px rgba(174, 126, 255, 0.24), inset 0 0 16px rgba(174, 126, 255, 0.1);
+        box-shadow: 0 0 10px color-mix(in srgb, var(--sale-accent, #d6bd7f) 24%, transparent), inset 0 0 16px color-mix(in srgb, var(--sale-accent, #d6bd7f) 10%, transparent);
         animation: sale-marquee-glow 3s ease-in-out infinite alternate;
         mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
     }
@@ -98,19 +99,19 @@
     }
 
     .sale-marquee-sale {
-        color: #ffe39a;
-        text-shadow: 0 0 5px rgba(255, 227, 154, 0.95), 0 0 14px rgba(214, 189, 127, 0.9);
+        color: var(--sale-accent, #d6bd7f);
+        text-shadow: 0 0 5px color-mix(in srgb, var(--sale-accent, #d6bd7f) 70%, transparent), 0 0 14px color-mix(in srgb, var(--sale-accent, #d6bd7f) 55%, transparent);
     }
 
     .sale-marquee-black-friday {
-        color: #d3b5ff;
-        text-shadow: 0 0 5px rgba(211, 181, 255, 0.9), 0 0 14px rgba(158, 95, 255, 0.8);
+        color: var(--sale-accent, #d6bd7f);
+        text-shadow: 0 0 5px color-mix(in srgb, var(--sale-accent, #d6bd7f) 70%, transparent), 0 0 14px color-mix(in srgb, var(--sale-accent, #d6bd7f) 55%, transparent);
     }
 
     .sale-marquee-separator {
-        color: #e8ddf5;
+        color: var(--sale-text, #ffffff);
         font-size: 0.8em;
-        text-shadow: 0 0 8px rgba(211, 181, 255, 0.75);
+        text-shadow: 0 0 8px color-mix(in srgb, var(--sale-accent, #d6bd7f) 55%, transparent);
     }
 
     .sale-announcement-title {
@@ -130,17 +131,17 @@
     }
 
     @keyframes sale-marquee-glow {
-        from { box-shadow: 0 0 8px rgba(174, 126, 255, 0.2), inset 0 0 12px rgba(174, 126, 255, 0.07); }
-        to { box-shadow: 0 0 18px rgba(174, 126, 255, 0.42), inset 0 0 20px rgba(174, 126, 255, 0.15); }
+        from { box-shadow: 0 0 8px color-mix(in srgb, var(--sale-accent, #d6bd7f) 20%, transparent), inset 0 0 12px color-mix(in srgb, var(--sale-accent, #d6bd7f) 7%, transparent); }
+        to { box-shadow: 0 0 18px color-mix(in srgb, var(--sale-accent, #d6bd7f) 42%, transparent), inset 0 0 20px color-mix(in srgb, var(--sale-accent, #d6bd7f) 15%, transparent); }
     }
 
     .sale-announcement p {
         margin-top: 8px;
-        color: #ffe39a;
+        color: var(--sale-text, #ffffff);
         font-size: clamp(0.9em, 2vw, 1.05em);
         font-weight: 600;
         letter-spacing: 1px;
-        text-shadow: 0 0 7px rgba(255, 204, 92, 0.55);
+        text-shadow: 0 0 7px color-mix(in srgb, var(--sale-accent, #d6bd7f) 45%, transparent);
     }
 
     @media (prefers-reduced-motion: reduce) {

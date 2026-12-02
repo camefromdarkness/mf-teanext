@@ -1,9 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { CSSProperties } from "react";
+import type { SaleBannerSettings } from "@/data/sale-banner";
 
 type HeaderProps = {
   cartCount: number;
   onOpenCart: () => void;
+  saleBanner: SaleBannerSettings;
 };
 
 function CartIcon() {
@@ -24,7 +27,11 @@ function CartIcon() {
   );
 }
 
-export default function Header({ cartCount, onOpenCart }: HeaderProps) {
+export default function Header({
+  cartCount,
+  onOpenCart,
+  saleBanner,
+}: HeaderProps) {
   return (
     <header>
       <a className="brand" href="#" aria-label="MOON FLOWER — на главную">
@@ -53,33 +60,42 @@ export default function Header({ cartCount, onOpenCart }: HeaderProps) {
         </svg>
         <span>Кабинет</span>
       </Link>
-      <section
-        className="sale-announcement"
-        aria-label="Распродажа 11.11 — Чёрная пятница 11.11"
-      >
-        <h1 className="sale-announcement-title">
-          Распродажа 11.11 — Чёрная пятница 11.11
-        </h1>
-        <div className="sale-marquee" aria-hidden="true">
-          <div className="sale-marquee-track">
-            {[0, 1].map((group) => (
-              <div
-                className="sale-marquee-group"
-                aria-hidden={group === 1 ? true : undefined}
-                key={group}
-              >
-                <span className="sale-marquee-sale">РАСПРОДАЖА 11.11</span>
-                <span className="sale-marquee-separator">✦</span>
-                <span className="sale-marquee-black-friday">
-                  ЧЁРНАЯ ПЯТНИЦА 11.11
-                </span>
-                <span className="sale-marquee-separator">✦</span>
-              </div>
-            ))}
+      {saleBanner.isVisible && (
+        <section
+          className="sale-announcement"
+          aria-label={saleBanner.title}
+          style={
+            {
+              "--sale-bg": saleBanner.background,
+              "--sale-text": saleBanner.textColor,
+              "--sale-accent": saleBanner.accentColor,
+            } as CSSProperties
+          }
+        >
+          <h1 className="sale-announcement-title">{saleBanner.title}</h1>
+          <div className="sale-marquee" aria-hidden="true">
+            <div className="sale-marquee-track">
+              {[0, 1].map((group) => (
+                <div
+                  className="sale-marquee-group"
+                  aria-hidden={group === 1 ? true : undefined}
+                  key={group}
+                >
+                  <span className="sale-marquee-sale">
+                    {saleBanner.marqueeSale}
+                  </span>
+                  <span className="sale-marquee-separator">✦</span>
+                  <span className="sale-marquee-black-friday">
+                    {saleBanner.marqueeEvent}
+                  </span>
+                  <span className="sale-marquee-separator">✦</span>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-        <p>Скидки на выбранные чаи</p>
-      </section>
+          <p>{saleBanner.subtitle}</p>
+        </section>
+      )}
       <button
         type="button"
         className={`cart-icon${cartCount > 0 ? " is-visible" : ""}`}

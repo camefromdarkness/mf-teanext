@@ -103,8 +103,42 @@
     .admin-moysklad-results { display: grid; gap: 7px; }
     .admin-moysklad-results button { display: grid; gap: 4px; text-align: left; white-space: normal; }
     .admin-moysklad-results small { color: #999; }
-    .admin-weight-toggle { display: flex; align-items: center; gap: 10px; }
-    .admin-weight-toggle input { width: auto; accent-color: #d6bd7f; }
+    .admin-page .admin-weight-toggle {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        padding: 16px 18px;
+        border: 1px solid #48402b;
+        border-radius: 6px;
+        background: linear-gradient(145deg, #14120d, #0d0c09);
+        color: #f3ead4;
+        cursor: pointer;
+        transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+    }
+
+    .admin-page .admin-weight-toggle:hover {
+        border-color: #8d7950;
+        background: linear-gradient(145deg, #1a1710, #0d0c09);
+    }
+
+    .admin-page .admin-weight-toggle:has(input:checked) {
+        border-color: #d6bd7f;
+        box-shadow: inset 3px 0 #d6bd7f;
+    }
+
+    .admin-page .admin-weight-toggle input {
+        flex: 0 0 22px;
+        width: 22px;
+        height: 22px;
+        margin: 1px 0 0;
+        accent-color: #d6bd7f;
+        cursor: pointer;
+    }
+
+    .admin-weight-toggle-copy { display: grid; gap: 5px; }
+    .admin-weight-toggle-copy strong { color: #f3ead4; font-size: 0.96rem; font-weight: 500; }
+    .admin-weight-toggle-copy small { color: #aaa59a; font-size: 0.82rem; line-height: 1.5; }
+    .admin-page .admin-weight-toggle:has(input:disabled) { cursor: not-allowed; opacity: 0.65; }
     .admin-gram-variants { display: grid; gap: 14px; padding: 16px; border: 1px solid #292929; }
     .admin-gram-variants > div:first-child p { margin-top: 6px; color: #999; font-size: 0.88rem; line-height: 1.5; }
     .admin-gram-variant { display: grid; gap: 12px; padding: 14px; border: 1px solid #333; background: #050505; }

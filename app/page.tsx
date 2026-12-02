@@ -3,6 +3,7 @@ import TeaStore from "@/components/TeaStore";
 import { connection } from "next/server";
 import { getTeas } from "@/lib/teas";
 import { getMoyskladOrderAutoCancelHours } from "@/lib/order-policy";
+import { getSaleBannerSettings } from "@/lib/sale-banner";
 
 export default function Home() {
   return (
@@ -20,9 +21,16 @@ export default function Home() {
 
 async function TeaCatalog() {
   await connection();
-  const [teas, autoCancelHours] = await Promise.all([
+  const [teas, autoCancelHours, saleBanner] = await Promise.all([
     getTeas(),
     Promise.resolve(getMoyskladOrderAutoCancelHours()),
+    getSaleBannerSettings(),
   ]);
-  return <TeaStore teas={teas} autoCancelHours={autoCancelHours} />;
+  return (
+    <TeaStore
+      teas={teas}
+      autoCancelHours={autoCancelHours}
+      saleBanner={saleBanner}
+    />
+  );
 }

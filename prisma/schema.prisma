@@ -210,3 +210,16 @@ model MoyskladSyncTask {
   payload       Json?
   updatedAt     DateTime  @updatedAt
 }
+
+model SaleBannerSettings {
+  id           String   @id @default("main")
+  title        String   @default("Распродажа 11.11 — Чёрная пятница 11.11") @db.VarChar(200)
+  marqueeSale  String   @default("РАСПРОДАЖА 11.11") @db.VarChar(100)
+  marqueeEvent String   @default("ЧЁРНАЯ ПЯТНИЦА 11.11") @db.VarChar(100)
+  subtitle     String   @default("Скидки на выбранные чаи") @db.VarChar(200)
+  background   String   @default("#000000") @db.VarChar(7)
+  textColor    String   @default("#ffffff") @db.VarChar(7)
+  accentColor  String   @default("#d6bd7f") @db.VarChar(7)
+  isVisible    Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+}
