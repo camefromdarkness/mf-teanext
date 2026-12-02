@@ -152,26 +152,28 @@ export default function TeaCard({
             <div className="weight-card-action" onClick={(event) => event.stopPropagation()}>
               <button
                 type="button"
-                className="weight-options-btn"
+                className="quick-add-btn"
+                aria-label={
+                  isOutOfStock
+                    ? `«${tea.name}» нет в наличии`
+                    : `Открыть карточку «${tea.name}» и выбрать вес`
+                }
                 disabled={!hasAvailableGramVariant}
                 onClick={() => onOpen(tea)}
               >
-                {hasAvailableGramVariant && (
-                  <svg
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M6.5 8.5h11l-1.1 8.2a2 2 0 0 1-2 1.8H9.6a2 2 0 0 1-2-1.8L6.5 8.5Z" />
-                    <path d="M8.5 8.5a3.5 3.5 0 0 1 7 0" />
-                    <path d="M12 11v4M10 13h4" />
-                  </svg>
-                )}
-                <span>{isOutOfStock ? "Нет в наличии" : "Выбрать вес"}</span>
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M6.5 8.5h11l-1.1 8.2a2 2 0 0 1-2 1.8H9.6a2 2 0 0 1-2-1.8L6.5 8.5Z" />
+                  <path d="M8.5 8.5a3.5 3.5 0 0 1 7 0" />
+                  <path d="M12 11v4M10 13h4" />
+                </svg>
               </button>
               {quantity > 0 && (
                 <small>В корзине: {quantity} шт.</small>
