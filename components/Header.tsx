@@ -75,10 +75,10 @@ export default function Header({
           <h1 className="sale-announcement-title">{saleBanner.title}</h1>
           <div className="sale-marquee" aria-hidden="true">
             <div className="sale-marquee-track">
-              {[0, 1].map((group) => (
+              {Array.from({ length: 20 }, (_, group) => (
                 <div
                   className="sale-marquee-group"
-                  aria-hidden={group === 1 ? true : undefined}
+                  aria-hidden={group > 0 ? true : undefined}
                   key={group}
                 >
                   <span className="sale-marquee-sale">

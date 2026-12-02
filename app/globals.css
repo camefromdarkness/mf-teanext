@@ -83,7 +83,7 @@
     .sale-marquee-track {
         display: flex;
         width: max-content;
-        animation: sale-marquee-scroll 18s linear infinite;
+        animation: sale-marquee-scroll 180s linear infinite;
     }
 
     .sale-marquee-group {
