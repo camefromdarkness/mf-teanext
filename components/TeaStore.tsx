@@ -13,6 +13,7 @@ import type { CartLine } from "@/components/types";
 import {
   emptyTeaStockUsage,
   getStockUnitsPerTea,
+  isTeaWeightOptionAvailable,
   getTeaStockPool,
   getTeaStockUsageByPool,
   getTeaWeightOptions,
@@ -338,22 +339,18 @@ export default function TeaStore({
   }, [currentTeas]);
 
   function openTea(tea: Tea, preferredWeight?: number) {
+    const weightOptions = getTeaWeightOptions(tea);
+    const stockUsage = getTeaCartStockUsage(tea, cart);
     setSelectedTea(tea);
     setSelectedWeight(
       tea.sellByWeight
-        ? getTeaWeightOptions(tea).find(
+        ? weightOptions.find(
             (option) => option.weightGrams === preferredWeight,
-          )?.weightGrams ?? getTeaWeightOptions(tea).find(
-            (option) => {
-              const poolStock = option.isWholeCake
-                ? tea.availableStock
-                : tea.looseStock;
-              return (
-                typeof poolStock === "number" &&
-                poolStock + 1e-8 >= getStockUnitsPerTea(tea, option.weightGrams)
-              );
-            },
-          )?.weightGrams ?? null
+          )?.weightGrams ??
+          weightOptions.find((option) =>
+            isTeaWeightOptionAvailable(tea, option, stockUsage),
+          )?.weightGrams ??
+          null
         : null,
     );
     setTeaClosing(false);

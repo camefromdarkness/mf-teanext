@@ -10,6 +10,7 @@ import {
 } from "@/lib/moysklad";
 import { normalizeRussianPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
+import { getMoyskladGramPriceRows } from "@/lib/tea-pricing";
 import {
   LEGAL_DOCUMENTS_VERSION,
   PERSONAL_DATA_CONSENT_VERSION,
@@ -454,13 +455,40 @@ export async function POST(request: Request) {
       const externalCode = `mf-web-${checkoutKey}`;
       let moyskladOrder = await findMoyskladCustomerOrder(externalCode);
       if (!moyskladOrder) {
-        const orderItems = currentOrder.items.map((item) => {
-          if (!item.moyskladAssortmentId) throw new MoyskladError("У заказа нет сохранённой связи с товаром МойСклад.");
-          return {
-            assortmentId: item.moyskladAssortmentId,
-            quantity: item.moyskladQuantity ?? item.quantity,
-            unitPrice: item.unitPrice,
-          };
+        const orderItems = currentOrder.items.flatMap((item) => {
+          const assortmentId = item.moyskladAssortmentId;
+          if (!assortmentId) {
+            throw new MoyskladError(
+              "У заказа нет сохранённой связи с товаром МойСклад.",
+            );
+          }
+          const moyskladQuantity = item.moyskladQuantity ?? item.quantity;
+          const gramPriceRows =
+            item.weightGrams !== null && moyskladQuantity !== item.quantity
+              ? getMoyskladGramPriceRows(
+                  item.weightGrams,
+                  item.unitPrice * 100,
+                  item.quantity,
+                )
+              : [
+                  {
+                    quantity: moyskladQuantity,
+                    priceKopecks: item.unitPrice * 100,
+                  },
+                ];
+          if (
+            gramPriceRows.reduce((sum, row) => sum + row.quantity, 0) !==
+            moyskladQuantity
+          ) {
+            throw new MoyskladError(
+              "Количество граммов в заказе не совпадает с фасовкой.",
+            );
+          }
+          return gramPriceRows.map((row) => ({
+            assortmentId,
+            quantity: row.quantity,
+            priceKopecks: row.priceKopecks,
+          }));
         });
         const stock = await getMoyskladAvailableStock(
           orderItems.map((item) => item.assortmentId),

@@ -1,10 +1,10 @@
 import Image from "next/image";
 import type { Tea } from "@/data/teas";
 import {
-  getStockUnitsPerTea,
   getTeaWeightOptions,
   getTeaOriginalPrice,
   getTeaPrice,
+  isTeaWeightOptionAvailable,
   type TeaStockUsage,
 } from "@/lib/tea-pricing";
 
@@ -56,24 +56,12 @@ export default function TeaCard({
   onIncrease,
 }: TeaCardProps) {
   const availableStock = tea.availableStock;
-  const looseStock = tea.looseStock;
   const hasStockData =
     typeof availableStock === "number" && Number.isFinite(availableStock);
   const maximumQuantity = hasStockData ? Math.max(0, Math.floor(availableStock)) : 0;
   const options = tea.sellByWeight ? getTeaWeightOptions(tea) : [];
-  const isOptionAvailable = (weightGrams: number, isWholeCake: boolean) => {
-    const poolStock = isWholeCake ? availableStock : looseStock;
-    if (typeof poolStock !== "number" || !Number.isFinite(poolStock)) {
-      return false;
-    }
-    const poolUsage = isWholeCake ? stockUsage.cake : stockUsage.loose;
-    return (
-      poolStock - poolUsage + 1e-8 >=
-      getStockUnitsPerTea(tea, weightGrams)
-    );
-  };
   const hasAvailableOption = options.some((option) =>
-    isOptionAvailable(option.weightGrams, option.isWholeCake),
+    isTeaWeightOptionAvailable(tea, option, stockUsage),
   );
   const isOutOfStock = tea.sellByWeight
     ? hasStockData && !hasAvailableOption

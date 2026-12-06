@@ -171,7 +171,7 @@ export default function AccountProfileForm({
               />
               <span>
                 Я ознакомлен(а) с{" "}
-                <Link href="/terms">условиями пользования</Link> и{" "}
+                <Link href="/terms">публичной офертой и условиями продажи</Link> и{" "}
                 <Link href="/privacy">политикой обработки персональных данных</Link>.
               </span>
             </label>

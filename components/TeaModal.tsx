@@ -9,10 +9,9 @@ import {
   originalPrice,
 } from "@/components/TeaCard";
 import {
-  getStockUnitsPerTea,
   getTeaWeightOptions,
+  isTeaWeightOptionAvailable,
   type TeaStockUsage,
-  type TeaWeightOption,
 } from "@/lib/tea-pricing";
 
 type TeaModalProps = {
@@ -89,30 +88,24 @@ export default function TeaModal({
   const selectedOption = options.find((option) => option.weightGrams === selectedWeight);
   const displayedOption = selectedOption ?? options[0];
   const availableStock = tea.availableStock;
-  const looseStock = tea.looseStock;
   const hasStockData =
     typeof availableStock === "number" && Number.isFinite(availableStock);
-  const isOptionAvailable = (option: TeaWeightOption) => {
-    const poolStock = option.isWholeCake ? availableStock : looseStock;
-    if (typeof poolStock !== "number" || !Number.isFinite(poolStock)) {
-      return false;
-    }
-    const poolUsage = option.isWholeCake ? stockUsage.cake : stockUsage.loose;
-    return (
-      poolStock - poolUsage + 1e-8 >= getStockUnitsPerTea(tea, option.weightGrams)
-    );
-  };
   const availableOptions = tea.sellByWeight
-    ? options.filter(isOptionAvailable)
+    ? options.filter((option) =>
+        isTeaWeightOptionAvailable(tea, option, stockUsage),
+      )
     : [];
+  const hasAnyStockData =
+    hasStockData ||
+    (typeof tea.looseStock === "number" && Number.isFinite(tea.looseStock));
   const isOutOfStock = tea.sellByWeight
-    ? hasStockData && availableOptions.length === 0 && quantity === 0
+    ? hasAnyStockData && availableOptions.length === 0 && quantity === 0
     : hasStockData && availableStock < 1;
   const quantityLimitReached =
-    !hasStockData ||
     (tea.sellByWeight
-      ? !selectedOption || !isOptionAvailable(selectedOption)
-      : availableStock - stockUsage.cake + 1e-8 < 1);
+      ? !selectedOption ||
+        !isTeaWeightOptionAvailable(tea, selectedOption, stockUsage)
+      : !hasStockData || availableStock - stockUsage.cake + 1e-8 < 1);
   const nextSlide = (direction: number) => {
     onSlideChange((slide + direction + images.length) % images.length);
   };
@@ -306,8 +299,11 @@ export default function TeaModal({
             <fieldset className="gram-options">
               <legend>Выберите фасовку</legend>
               {options.map((option) => {
-                const optionOutOfStock =
-                  hasStockData && !isOptionAvailable(option);
+                const optionOutOfStock = !isTeaWeightOptionAvailable(
+                  tea,
+                  option,
+                  stockUsage,
+                );
                 const isSelected = selectedWeight === option.weightGrams;
                 return (
                   <button
@@ -315,6 +311,7 @@ export default function TeaModal({
                     className={`gram-option${isSelected ? " active" : ""}`}
                     key={option.weightGrams}
                     aria-pressed={isSelected}
+                    disabled={optionOutOfStock}
                     onClick={() => onWeightChange(option.weightGrams)}
                   >
                     <strong>
@@ -349,7 +346,7 @@ export default function TeaModal({
               className={`add-to-cart-btn${isOutOfStock ? " out-of-stock" : ""}`}
               disabled={
                 tea.sellByWeight
-                  ? !selectedOption || !hasStockData || isOutOfStock || quantityLimitReached
+                  ? !selectedOption || isOutOfStock || quantityLimitReached
                   : !hasStockData || isOutOfStock
               }
               onClick={() => onAdd(tea, selectedWeight ?? undefined)}

@@ -729,7 +729,7 @@ export async function createMoyskladCustomerOrder({
   items: {
     assortmentId: string;
     quantity: number;
-    unitPrice: number;
+    priceKopecks: number;
   }[];
 }) {
   const organizationId = requiredSetting("MOYSKLAD_ORGANIZATION_ID");
@@ -748,7 +748,7 @@ export async function createMoyskladCustomerOrder({
       positions: {
         rows: items.map((item) => ({
           quantity: item.quantity,
-          price: item.unitPrice * 100,
+          price: item.priceKopecks,
           reserve: item.quantity,
           assortment: {
             meta: entityMeta("product", item.assortmentId),

@@ -10,8 +10,58 @@ export type TeaStockPool = "cake" | "loose";
 
 export type TeaStockUsage = Record<TeaStockPool, number>;
 
+export type MoyskladPriceRow = {
+  quantity: number;
+  priceKopecks: number;
+};
+
 export function emptyTeaStockUsage(): TeaStockUsage {
   return { cake: 0, loose: 0 };
+}
+
+export function getMoyskladGramPriceRows(
+  gramsPerPack: number,
+  packPriceKopecks: number,
+  packQuantity: number,
+): MoyskladPriceRow[] {
+  if (
+    !Number.isSafeInteger(gramsPerPack) ||
+    gramsPerPack < 1 ||
+    !Number.isSafeInteger(packPriceKopecks) ||
+    packPriceKopecks < 0 ||
+    !Number.isSafeInteger(packQuantity) ||
+    packQuantity < 1
+  ) {
+    throw new RangeError("Некорректные данные для расчёта цены фасовки в МойСклад.");
+  }
+
+  const totalGrams = gramsPerPack * packQuantity;
+  const totalPriceKopecks = packPriceKopecks * packQuantity;
+  if (
+    !Number.isSafeInteger(totalGrams) ||
+    !Number.isSafeInteger(totalPriceKopecks)
+  ) {
+    throw new RangeError("Сумма или вес заказа превышает допустимое значение.");
+  }
+
+  const pricePerGramKopecks = Math.floor(totalPriceKopecks / totalGrams);
+  const gramsAtHigherPrice = totalPriceKopecks % totalGrams;
+  const rows: MoyskladPriceRow[] = [];
+
+  if (gramsAtHigherPrice > 0) {
+    rows.push({
+      quantity: gramsAtHigherPrice,
+      priceKopecks: pricePerGramKopecks + 1,
+    });
+  }
+  if (totalGrams > gramsAtHigherPrice) {
+    rows.push({
+      quantity: totalGrams - gramsAtHigherPrice,
+      priceKopecks: pricePerGramKopecks,
+    });
+  }
+
+  return rows;
 }
 
 export function getTeaWeightOptions(tea: Tea): TeaWeightOption[] {
@@ -66,6 +116,21 @@ export function getStockUnitsPerTea(tea: Tea, weightGrams?: number): number {
   if (!tea.sellByWeight) return 1;
   if (!tea.wholeWeightGrams || !weightGrams) return Number.POSITIVE_INFINITY;
   return weightGrams === tea.wholeWeightGrams ? 1 : weightGrams;
+}
+
+export function isTeaWeightOptionAvailable(
+  tea: Tea,
+  option: TeaWeightOption,
+  usage: TeaStockUsage,
+): boolean {
+  const pool = option.isWholeCake ? "cake" : "loose";
+  const stock = option.isWholeCake ? tea.availableStock : tea.looseStock;
+  return (
+    typeof stock === "number" &&
+    Number.isFinite(stock) &&
+    stock - usage[pool] + 1e-8 >=
+      getStockUnitsPerTea(tea, option.weightGrams)
+  );
 }
 
 // Splits cart usage by stock pool so whole cakes and loose tea never
