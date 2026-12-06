@@ -9,6 +9,7 @@ import type {
   MediaImage,
   MoyskladProduct,
 } from "@/components/admin/types";
+import type { MoyskladPicker } from "@/components/admin/useAdminCatalog";
 
 type Props = {
   teas: AdminTea[];
@@ -25,21 +26,118 @@ type Props = {
   canDeleteTea: boolean;
   mediaImages: MediaImage[];
   mediaOpen: boolean;
-  moyskladSearch: string;
-  onMoyskladSearchChange: (value: string) => void;
-  moyskladProducts: MoyskladProduct[];
-  moyskladSearchBusy: boolean;
-  moyskladSearchError: string;
-  selectedMoyskladProduct: MoyskladProduct | null;
+  cakePicker: MoyskladPicker;
+  loosePicker: MoyskladPicker;
   saveTea: (event: FormEvent<HTMLFormElement>) => void;
-  selectMoyskladItem: (product: MoyskladProduct) => void;
-  clearMoyskladItem: () => void;
+  selectMoyskladItem: (
+    product: MoyskladProduct,
+    target: "cake" | "loose",
+  ) => void;
+  clearMoyskladItem: (target: "cake" | "loose") => void;
   openImageLibrary: () => void;
   uploadImage: (file: File) => void;
   addImageFromLibrary: (image: MediaImage) => void;
   deleteLibraryImage: (image: MediaImage) => void;
   requestDeleteTea: (tea: AdminTea) => void;
 };
+
+function MoyskladLinkField({
+  idPrefix,
+  label,
+  hint,
+  picker,
+  linkedProductId,
+  onSelect,
+  onClear,
+}: {
+  idPrefix: string;
+  label: string;
+  hint: string;
+  picker: MoyskladPicker;
+  linkedProductId: string | null;
+  onSelect: (product: MoyskladProduct) => void;
+  onClear: () => void;
+}) {
+  return (
+    <div className="admin-moysklad-link">
+      <label>
+        {label}
+        <input
+          value={picker.search}
+          onChange={(event) => picker.onSearchChange(event.target.value)}
+          placeholder="Название или код"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-describedby={`${idPrefix}-hint`}
+          aria-controls={`${idPrefix}-results`}
+          aria-expanded={picker.products.length > 0}
+          autoComplete="off"
+        />
+      </label>
+      <p id={`${idPrefix}-hint`}>{hint}</p>
+      {picker.searchBusy && <p role="status">Ищем в МойСклад…</p>}
+      {picker.searchError && (
+        <p className="admin-error" role="alert">
+          {picker.searchError}
+        </p>
+      )}
+      {picker.selectedProduct ? (
+        <p>
+          Связано: {picker.selectedProduct.name}
+          {picker.selectedProduct.code
+            ? ` · артикул ${picker.selectedProduct.code}`
+            : ""}
+        </p>
+      ) : linkedProductId ? (
+        <p>Связанный товар ID: {linkedProductId}</p>
+      ) : (
+        <p>
+          Не выбрано. Без связи с товаром нельзя проверить остаток или
+          оформить заказ.
+        </p>
+      )}
+      {linkedProductId && (
+        <button
+          type="button"
+          className="admin-secondary-button"
+          onClick={onClear}
+        >
+          Убрать связь
+        </button>
+      )}
+      {picker.products.length > 0 && (
+        <div
+          className="admin-moysklad-results"
+          id={`${idPrefix}-results`}
+          role="listbox"
+          aria-label="Товары МойСклад"
+        >
+          {picker.products.map((product) => (
+            <button
+              type="button"
+              className="admin-secondary-button"
+              key={product.id}
+              role="option"
+              aria-selected={linkedProductId === product.id}
+              onClick={() => onSelect(product)}
+            >
+              <span>{product.name}</span>
+              <small>
+                {product.code ? `Артикул: ${product.code}` : "Без артикула"}
+              </small>
+            </button>
+          ))}
+        </div>
+      )}
+      {!picker.searchBusy &&
+        picker.search.trim().length >= 2 &&
+        !picker.searchError &&
+        picker.products.length === 0 && (
+          <p role="status">Подходящих товаров не найдено.</p>
+        )}
+    </div>
+  );
+}
 
 export default function AdminTeaEditor({
   teas,
@@ -56,12 +154,8 @@ export default function AdminTeaEditor({
   canDeleteTea,
   mediaImages,
   mediaOpen,
-  moyskladSearch,
-  onMoyskladSearchChange,
-  moyskladProducts,
-  moyskladSearchBusy,
-  moyskladSearchError,
-  selectedMoyskladProduct,
+  cakePicker,
+  loosePicker,
   saveTea,
   selectMoyskladItem,
   clearMoyskladItem,
@@ -76,7 +170,8 @@ export default function AdminTeaEditor({
   const canSaveMoyskladLinks =
     Boolean(draft.moyskladAssortmentId) &&
     (!hasGramVariants ||
-      (/^\d+$/.test(draft.wholeWeightGrams) &&
+      (Boolean(draft.looseAssortmentId) &&
+        /^\d+$/.test(draft.wholeWeightGrams) &&
         Number(draft.wholeWeightGrams) > 0 &&
         draft.gramVariants.length > 0 &&
         draft.gramVariants.every(
@@ -222,87 +317,34 @@ export default function AdminTeaEditor({
           />
         </label>
       )}
-      <div className="admin-moysklad-link">
-        <label>
-          {hasGramVariants ? "Единая позиция блина в МойСклад" : "Позиция в МойСклад"}
-          <input
-            value={moyskladSearch}
-            onChange={(event) => onMoyskladSearchChange(event.target.value)}
-            placeholder="Название или код"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-describedby="moysklad-search-hint"
-            aria-controls="moysklad-product-suggestions"
-            aria-expanded={moyskladProducts.length > 0}
-            autoComplete="off"
-          />
-        </label>
-        <p id="moysklad-search-hint">
-          {hasGramVariants
-            ? "Свяжите одну позицию: 1 шт в МойСклад означает целый блин указанного веса. Порции будут резервировать долю этой единицы."
-            : "Начните вводить название или код — покажу подходящие товары."}
-        </p>
-        {moyskladSearchBusy && <p role="status">Ищем в МойСклад…</p>}
-        {moyskladSearchError && (
-          <p className="admin-error" role="alert">
-            {moyskladSearchError}
-          </p>
-        )}
-        {selectedMoyskladProduct ? (
-          <p>
-            Связано: {selectedMoyskladProduct.name}
-            {selectedMoyskladProduct.code
-              ? ` · артикул ${selectedMoyskladProduct.code}`
-              : ""}
-          </p>
-        ) : draft.moyskladAssortmentId ? (
-          <p>Связанный товар ID: {draft.moyskladAssortmentId}</p>
-        ) : (
-          <p>
-            Не выбрано. Без связи с товаром нельзя проверить остаток или
-            оформить заказ.
-          </p>
-        )}
-        {draft.moyskladAssortmentId && (
-          <button
-            type="button"
-            className="admin-secondary-button"
-            onClick={clearMoyskladItem}
-          >
-            Убрать связь
-          </button>
-        )}
-        {moyskladProducts.length > 0 && (
-          <div
-            className="admin-moysklad-results"
-            id="moysklad-product-suggestions"
-            role="listbox"
-            aria-label="Товары МойСклад"
-          >
-            {moyskladProducts.map((product) => (
-              <button
-                type="button"
-                className="admin-secondary-button"
-                key={product.id}
-                role="option"
-                aria-selected={draft.moyskladAssortmentId === product.id}
-                onClick={() => selectMoyskladItem(product)}
-              >
-                <span>{product.name}</span>
-                <small>
-                  {product.code ? `Артикул: ${product.code}` : "Без артикула"}
-                </small>
-              </button>
-            ))}
-          </div>
-        )}
-        {!moyskladSearchBusy &&
-          moyskladSearch.trim().length >= 2 &&
-          !moyskladSearchError &&
-          moyskladProducts.length === 0 && (
-            <p role="status">Подходящих товаров не найдено.</p>
-          )}
-      </div>
+      <MoyskladLinkField
+        idPrefix="moysklad-cake"
+        label={
+          hasGramVariants
+            ? "Позиция целого блина в МойСклад (учёт в штуках)"
+            : "Позиция в МойСклад"
+        }
+        hint={
+          hasGramVariants
+            ? "Свяжите позицию целого блина: 1 шт в МойСклад означает один целый блин указанного веса. Остаток развесного чая ведётся отдельно."
+            : "Начните вводить название или код — покажу подходящие товары."
+        }
+        picker={cakePicker}
+        linkedProductId={draft.moyskladAssortmentId}
+        onSelect={(product) => selectMoyskladItem(product, "cake")}
+        onClear={() => clearMoyskladItem("cake")}
+      />
+      {hasGramVariants && (
+        <MoyskladLinkField
+          idPrefix="moysklad-loose"
+          label="Позиция развесного чая в МойСклад (учёт в граммах)"
+          hint="Отдельная позиция для продажи по граммовкам: остаток учитывается в граммах, продажа развеса не резервирует целые блины."
+          picker={loosePicker}
+          linkedProductId={draft.looseAssortmentId}
+          onSelect={(product) => selectMoyskladItem(product, "loose")}
+          onClear={() => clearMoyskladItem("loose")}
+        />
+      )}
       {hasGramVariants && (
         <section className="admin-gram-variants">
             <div>
@@ -584,7 +626,7 @@ export default function AdminTeaEditor({
       {!canSaveMoyskladLinks && (
         <p className="admin-error" role="alert">
           {hasGramVariants
-            ? "Укажите единый товар МойСклад, вес целого блина и веса с ценами порций меньше целого блина."
+            ? "Укажите обе позиции МойСклад — для целого блина и для развеса, вес целого блина и веса с ценами порций меньше целого блина."
             : "Чтобы сохранить товар, сначала свяжите его с позицией МойСклад."}
         </p>
       )}

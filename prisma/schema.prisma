@@ -77,6 +77,7 @@ model VerificationToken {
 model Tea {
   id                   Int        @id @default(autoincrement())
   moyskladAssortmentId String?    @unique
+  looseAssortmentId    String?    @unique
   type                 String
   name                 String
   shortDesc            String

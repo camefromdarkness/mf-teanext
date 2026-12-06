@@ -108,15 +108,8 @@ export default function AdminPanel({
     error,
     mediaImages,
     mediaOpen,
-    moyskladSearch,
-    setMoyskladSearch,
-    moyskladProducts,
-    setMoyskladProducts,
-    moyskladSearchBusy,
-    setMoyskladSearchBusy,
-    moyskladSearchError,
-    setMoyskladSearchError,
-    selectedMoyskladProduct,
+    cakePicker,
+    loosePicker,
     draggedTeaId,
     dropIndex,
     productsListRef,
@@ -567,17 +560,8 @@ export default function AdminPanel({
           canDeleteTea={canDeleteOrders}
           mediaImages={mediaImages}
           mediaOpen={mediaOpen}
-          moyskladSearch={moyskladSearch}
-          onMoyskladSearchChange={(value) => {
-            setMoyskladSearch(value);
-            setMoyskladProducts([]);
-            setMoyskladSearchBusy(value.trim().length >= 2);
-            setMoyskladSearchError("");
-          }}
-          moyskladProducts={moyskladProducts}
-          moyskladSearchBusy={moyskladSearchBusy}
-          moyskladSearchError={moyskladSearchError}
-          selectedMoyskladProduct={selectedMoyskladProduct}
+          cakePicker={cakePicker}
+          loosePicker={loosePicker}
           saveTea={saveTea}
           selectMoyskladItem={selectMoyskladItem}
           clearMoyskladItem={clearMoyskladItem}

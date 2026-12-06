@@ -19,6 +19,79 @@ import {
 } from "@/components/admin/types";
 import { readResponseError } from "@/components/admin/admin-utils";
 
+type MoyskladPickerTarget = "cake" | "loose";
+
+export type MoyskladPicker = ReturnType<typeof useMoyskladPicker>;
+
+function useMoyskladPicker() {
+  const [search, setSearch] = useState("");
+  const [products, setProducts] = useState<MoyskladProduct[]>([]);
+  const [selectedProduct, setSelectedProduct] =
+    useState<MoyskladProduct | null>(null);
+  const [searchBusy, setSearchBusy] = useState(false);
+  const [searchError, setSearchError] = useState("");
+
+  useEffect(() => {
+    const query = search.trim();
+    if (query.length < 2) return;
+
+    const controller = new AbortController();
+    const timeout = setTimeout(async () => {
+      setSearchBusy(true);
+      setSearchError("");
+      try {
+        const response = await fetch(
+          `/api/admin/moysklad/products?q=${encodeURIComponent(query)}`,
+          { signal: controller.signal },
+        );
+        if (!response.ok) {
+          setSearchError(await readResponseError(response));
+          return;
+        }
+        setProducts((await response.json()) as MoyskladProduct[]);
+      } catch (requestError) {
+        if (controller.signal.aborted) return;
+        console.error("Не удалось выполнить поиск в МойСклад.", requestError);
+        setSearchError("Не удалось подключиться к МойСклад.");
+      } finally {
+        if (!controller.signal.aborted) setSearchBusy(false);
+      }
+    }, 350);
+
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [search]);
+
+  function onSearchChange(value: string) {
+    setSearch(value);
+    setProducts([]);
+    setSearchBusy(value.trim().length >= 2);
+    setSearchError("");
+  }
+
+  function reset() {
+    setSearch("");
+    setProducts([]);
+    setSelectedProduct(null);
+    setSearchBusy(false);
+    setSearchError("");
+  }
+
+  return {
+    search,
+    onSearchChange,
+    products,
+    setProducts,
+    selectedProduct,
+    setSelectedProduct,
+    searchBusy,
+    searchError,
+    reset,
+  };
+}
+
 export default function useAdminCatalog(initialTeas: AdminTea[]) {
   const [teas, setTeas] = useState(initialTeas);
   const [selectedId, setSelectedId] = useState("");
@@ -29,12 +102,6 @@ export default function useAdminCatalog(initialTeas: AdminTea[]) {
   const [error, setError] = useState("");
   const [mediaImages, setMediaImages] = useState<MediaImage[]>([]);
   const [mediaOpen, setMediaOpen] = useState(false);
-  const [moyskladSearch, setMoyskladSearch] = useState("");
-  const [moyskladProducts, setMoyskladProducts] = useState<MoyskladProduct[]>([]);
-  const [selectedMoyskladProduct, setSelectedMoyskladProduct] =
-    useState<MoyskladProduct | null>(null);
-  const [moyskladSearchBusy, setMoyskladSearchBusy] = useState(false);
-  const [moyskladSearchError, setMoyskladSearchError] = useState("");
   const [draggedTeaId, setDraggedTeaId] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [teaPendingDeletion, setTeaPendingDeletion] =
@@ -47,6 +114,8 @@ export default function useAdminCatalog(initialTeas: AdminTea[]) {
     clientY: number;
   } | null>(null);
   const editing = selectedId !== "";
+  const cakePicker = useMoyskladPicker();
+  const loosePicker = useMoyskladPicker();
   const categories = useMemo(
     () =>
       [...new Set(teas.map((tea) => tea.type.trim()).filter(Boolean))].sort(
@@ -63,39 +132,6 @@ export default function useAdminCatalog(initialTeas: AdminTea[]) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [teaPendingDeletion, busy]);
-
-  useEffect(() => {
-    const query = moyskladSearch.trim();
-    if (query.length < 2) return;
-
-    const controller = new AbortController();
-    const timeout = setTimeout(async () => {
-      setMoyskladSearchBusy(true);
-      setMoyskladSearchError("");
-      try {
-        const response = await fetch(
-          `/api/admin/moysklad/products?q=${encodeURIComponent(query)}`,
-          { signal: controller.signal },
-        );
-        if (!response.ok) {
-          setMoyskladSearchError(await readResponseError(response));
-          return;
-        }
-        setMoyskladProducts((await response.json()) as MoyskladProduct[]);
-      } catch (requestError) {
-        if (controller.signal.aborted) return;
-        console.error("Не удалось выполнить поиск в МойСклад.", requestError);
-        setMoyskladSearchError("Не удалось подключиться к МойСклад.");
-      } finally {
-        if (!controller.signal.aborted) setMoyskladSearchBusy(false);
-      }
-    }, 350);
-
-    return () => {
-      clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [moyskladSearch]);
 
   async function uploadImage(file: File) {
     setBusy(true);
@@ -142,7 +178,9 @@ export default function useAdminCatalog(initialTeas: AdminTea[]) {
     event.preventDefault();
     if (
       (draft.sellByWeight &&
-        (!/^\d+$/.test(draft.wholeWeightGrams) ||
+        (!draft.moyskladAssortmentId ||
+          !draft.looseAssortmentId ||
+          !/^\d+$/.test(draft.wholeWeightGrams) ||
           Number(draft.wholeWeightGrams) < 1 ||
           draft.gramVariants.length === 0 ||
           draft.gramVariants.some(
@@ -153,11 +191,11 @@ export default function useAdminCatalog(initialTeas: AdminTea[]) {
               !/^\d+$/.test(variant.price) ||
               Number(variant.price) < 1,
           ))) ||
-      !draft.moyskladAssortmentId
+      (!draft.sellByWeight && !draft.moyskladAssortmentId)
     ) {
       setError(
         draft.sellByWeight
-          ? "Укажите связь с МойСклад, вес целого блина и корректные веса и цены фасовок."
+          ? "Укажите обе позиции МойСклад (целый блин и развес), вес целого блина и корректные веса и цены фасовок."
           : "Сначала выберите позицию в МойСклад.",
       );
       return;
@@ -210,18 +248,30 @@ export default function useAdminCatalog(initialTeas: AdminTea[]) {
     }
   }
 
-  function selectMoyskladItem(product: MoyskladProduct) {
-    setSelectedMoyskladProduct(product);
+  function selectMoyskladItem(
+    product: MoyskladProduct,
+    target: MoyskladPickerTarget = "cake",
+  ) {
+    const picker = target === "loose" ? loosePicker : cakePicker;
+    picker.setSelectedProduct(product);
     setDraft((current) => ({
       ...current,
-      moyskladAssortmentId: product.id,
+      ...(target === "loose"
+        ? { looseAssortmentId: product.id }
+        : { moyskladAssortmentId: product.id }),
     }));
-    setMoyskladProducts([]);
+    picker.setProducts([]);
   }
 
-  function clearMoyskladItem() {
-    setDraft((current) => ({ ...current, moyskladAssortmentId: null }));
-    setSelectedMoyskladProduct(null);
+  function clearMoyskladItem(target: MoyskladPickerTarget = "cake") {
+    const picker = target === "loose" ? loosePicker : cakePicker;
+    setDraft((current) => ({
+      ...current,
+      ...(target === "loose"
+        ? { looseAssortmentId: null }
+        : { moyskladAssortmentId: null }),
+    }));
+    picker.setSelectedProduct(null);
   }
 
   async function toggleTea(tea: AdminTea) {
@@ -267,9 +317,8 @@ export default function useAdminCatalog(initialTeas: AdminTea[]) {
       setSelectedId("");
       setDraft(EMPTY_DRAFT);
       setDetailsText("");
-      setSelectedMoyskladProduct(null);
-      setMoyskladProducts([]);
-      setMoyskladSearch("");
+      cakePicker.reset();
+      loosePicker.reset();
       setCreatingCategory(false);
       setTeaPendingDeletion(null);
     } catch (requestError) {
@@ -401,32 +450,36 @@ export default function useAdminCatalog(initialTeas: AdminTea[]) {
     setSelectedId("");
     setDraft(EMPTY_DRAFT);
     setDetailsText("");
-    setSelectedMoyskladProduct(null);
-    setMoyskladProducts([]);
-    setMoyskladSearch("");
+    cakePicker.reset();
+    loosePicker.reset();
   }
 
   function selectTea(tea: AdminTea) {
     setSelectedId(String(tea.id));
     setDraft(draftFromTea(tea));
     setDetailsText(tea.details.map(([key, value]) => `${key} | ${value}`).join("\n"));
-    setSelectedMoyskladProduct(null);
-    setMoyskladProducts([]);
-    setMoyskladSearch("");
-    if (tea.moyskladAssortmentId) {
+    cakePicker.reset();
+    loosePicker.reset();
+    const loadProduct = (
+      assortmentId: string | null,
+      picker: ReturnType<typeof useMoyskladPicker>,
+    ) => {
+      if (!assortmentId) return;
       void fetch(
-        `/api/admin/moysklad/products?id=${encodeURIComponent(tea.moyskladAssortmentId)}`,
+        `/api/admin/moysklad/products?id=${encodeURIComponent(assortmentId)}`,
       )
         .then(async (response) => {
           if (!response.ok) throw new Error(await readResponseError(response));
           const product = (await response.json()) as MoyskladProduct;
-          setSelectedMoyskladProduct(product);
+          picker.setSelectedProduct(product);
         })
         .catch((requestError: unknown) => {
           console.error("Не удалось получить привязанный товар МойСклад.", requestError);
           setError("Не удалось загрузить связанную позицию из МойСклад.");
         });
-    }
+    };
+    loadProduct(tea.moyskladAssortmentId, cakePicker);
+    loadProduct(tea.looseAssortmentId, loosePicker);
   }
 
   async function openImageLibrary() {
@@ -511,21 +564,14 @@ export default function useAdminCatalog(initialTeas: AdminTea[]) {
     error,
     mediaImages,
     mediaOpen,
-    moyskladSearch,
-    setMoyskladSearch,
-    moyskladProducts,
-    moyskladSearchBusy,
-    setMoyskladSearchBusy,
-    moyskladSearchError,
-    setMoyskladSearchError,
-    selectedMoyskladProduct,
+    cakePicker,
+    loosePicker,
     draggedTeaId,
     dropIndex,
     productsListRef,
     teaPendingDeletion,
     setTeaPendingDeletion,
     categories,
-    setMoyskladProducts,
     setError,
     uploadImage,
     saveTea,

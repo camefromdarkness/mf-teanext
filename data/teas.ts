@@ -15,7 +15,9 @@ export type TeaGramVariant = {
 export type Tea = {
   id: number;
   moyskladAssortmentId: string | null;
+  looseAssortmentId: string | null;
   availableStock?: number | null;
+  looseStock?: number | null;
   type: string;
   name: string;
   shortDesc: string;

@@ -30,6 +30,7 @@ export function toTea(record: TeaRecord): Tea {
   return {
     id: record.id,
     moyskladAssortmentId: record.moyskladAssortmentId,
+    looseAssortmentId: record.looseAssortmentId,
     type: record.type,
     name: record.name,
     shortDesc: record.shortDesc,
@@ -60,7 +61,9 @@ export function toTea(record: TeaRecord): Tea {
 export async function getTeas() {
   const teas = (await findTeas(false)).map(toTea);
   const assortmentIds = teas.flatMap((tea) =>
-    tea.moyskladAssortmentId ? [tea.moyskladAssortmentId] : [],
+    [tea.moyskladAssortmentId, tea.looseAssortmentId].filter(
+      (id): id is string => Boolean(id),
+    ),
   );
   const storeId = process.env.MOYSKLAD_STORE_ID?.trim();
   const snapshots =
@@ -84,6 +87,12 @@ export async function getTeas() {
     availableStock:
       tea.moyskladAssortmentId && stockByAssortmentId.has(tea.moyskladAssortmentId)
         ? stockByAssortmentId.get(tea.moyskladAssortmentId) ?? 0
+        : null,
+    looseStock:
+      tea.sellByWeight &&
+      tea.looseAssortmentId &&
+      stockByAssortmentId.has(tea.looseAssortmentId)
+        ? stockByAssortmentId.get(tea.looseAssortmentId) ?? 0
         : null,
   }));
 }

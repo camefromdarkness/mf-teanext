@@ -10,6 +10,7 @@ export type Draft = Omit<
   | "sortOrder"
   | "discountPercent"
   | "availableStock"
+  | "looseStock"
   | "wholeWeightGrams"
   | "gramVariants"
 > & {
@@ -69,6 +70,7 @@ export type PendingOrderAction = {
 
 export const EMPTY_DRAFT: Draft = {
   moyskladAssortmentId: null,
+  looseAssortmentId: null,
   type: "",
   name: "",
   shortDesc: "",
@@ -86,6 +88,7 @@ export const EMPTY_DRAFT: Draft = {
 export function draftFromTea(tea: AdminTea): Draft {
   return {
     moyskladAssortmentId: tea.moyskladAssortmentId,
+    looseAssortmentId: tea.looseAssortmentId,
     type: tea.type,
     name: tea.name,
     shortDesc: tea.shortDesc,

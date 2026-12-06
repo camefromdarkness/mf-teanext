@@ -1,10 +1,11 @@
 import Image from "next/image";
 import type { Tea } from "@/data/teas";
 import {
-  getTeaStockUsage,
+  getStockUnitsPerTea,
   getTeaWeightOptions,
   getTeaOriginalPrice,
   getTeaPrice,
+  type TeaStockUsage,
 } from "@/lib/tea-pricing";
 
 type TeaCardProps = {
@@ -12,7 +13,7 @@ type TeaCardProps = {
   quantity: number;
   priority?: boolean;
   animationDelay?: string;
-  stockUsed: number;
+  stockUsage: TeaStockUsage;
   onOpen: (tea: Tea) => void;
   onAdd: (tea: Tea) => void;
   onDecrease: (tea: Tea) => void;
@@ -48,28 +49,34 @@ export default function TeaCard({
   quantity,
   priority = false,
   animationDelay,
-  stockUsed,
+  stockUsage,
   onOpen,
   onAdd,
   onDecrease,
   onIncrease,
 }: TeaCardProps) {
   const availableStock = tea.availableStock;
+  const looseStock = tea.looseStock;
   const hasStockData =
     typeof availableStock === "number" && Number.isFinite(availableStock);
   const maximumQuantity = hasStockData ? Math.max(0, Math.floor(availableStock)) : 0;
   const options = tea.sellByWeight ? getTeaWeightOptions(tea) : [];
-  const hasAvailableGramVariant =
-    hasStockData &&
-    options.some(
-      (option) =>
-        availableStock - stockUsed + 1e-8 >=
-        getTeaStockUsage(tea, [
-          { quantity: 1, weightGrams: option.weightGrams },
-        ]),
+  const isOptionAvailable = (weightGrams: number, isWholeCake: boolean) => {
+    const poolStock = isWholeCake ? availableStock : looseStock;
+    if (typeof poolStock !== "number" || !Number.isFinite(poolStock)) {
+      return false;
+    }
+    const poolUsage = isWholeCake ? stockUsage.cake : stockUsage.loose;
+    return (
+      poolStock - poolUsage + 1e-8 >=
+      getStockUnitsPerTea(tea, weightGrams)
     );
+  };
+  const hasAvailableOption = options.some((option) =>
+    isOptionAvailable(option.weightGrams, option.isWholeCake),
+  );
   const isOutOfStock = tea.sellByWeight
-    ? hasStockData && !hasAvailableGramVariant
+    ? hasStockData && !hasAvailableOption
     : hasStockData && maximumQuantity === 0;
   const quantityLimitReached = !hasStockData || quantity >= maximumQuantity;
   const displayOption = tea.sellByWeight
@@ -158,7 +165,7 @@ export default function TeaCard({
                     ? `«${tea.name}» нет в наличии`
                     : `Открыть карточку «${tea.name}» и выбрать вес`
                 }
-                disabled={!hasAvailableGramVariant}
+                disabled={!hasAvailableOption}
                 onClick={() => onOpen(tea)}
               >
                 <svg

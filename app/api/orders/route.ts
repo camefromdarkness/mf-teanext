@@ -283,6 +283,7 @@ export async function POST(request: Request) {
           price: true,
           discountPercent: true,
           moyskladAssortmentId: true,
+          looseAssortmentId: true,
           sellByWeight: true,
           wholeWeightGrams: true,
           gramVariants: {
@@ -309,6 +310,10 @@ export async function POST(request: Request) {
             );
         const isWholeCake =
           tea?.sellByWeight && item.weightGrams === tea.wholeWeightGrams;
+        const assortmentId =
+          tea && (isWholeCake || !tea.sellByWeight)
+            ? tea.moyskladAssortmentId
+            : tea?.looseAssortmentId;
         if (
           !tea ||
           (tea.sellByWeight &&
@@ -316,7 +321,7 @@ export async function POST(request: Request) {
               item.weightGrams === undefined ||
               (!isWholeCake && !variant))) ||
           (!tea.sellByWeight && item.weightGrams !== undefined) ||
-          !tea.moyskladAssortmentId
+          !assortmentId
         ) {
           throw new StockChangedError(
             "Одна из выбранных фасовок больше недоступна. Обновите каталог.",
@@ -325,13 +330,14 @@ export async function POST(request: Request) {
         return {
           teaId: tea.id,
           weightGrams: item.weightGrams ?? null,
-          moyskladAssortmentId: tea.moyskladAssortmentId,
+          moyskladAssortmentId: assortmentId,
           teaName: tea.name,
           teaUnit: tea.sellByWeight ? `${item.weightGrams} г` : tea.unit,
           quantity: item.quantity,
-          moyskladQuantity: tea.sellByWeight
-            ? item.quantity * (item.weightGrams! / tea.wholeWeightGrams!)
-            : item.quantity,
+          moyskladQuantity:
+            tea.sellByWeight && !isWholeCake
+              ? item.quantity * item.weightGrams!
+              : item.quantity,
           unitPrice: Math.round(
             (isWholeCake || !tea.sellByWeight
               ? tea.price

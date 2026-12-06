@@ -11,8 +11,10 @@ import type { Tea } from "@/data/teas";
 import type { SaleBannerSettings } from "@/data/sale-banner";
 import type { CartLine } from "@/components/types";
 import {
+  emptyTeaStockUsage,
   getStockUnitsPerTea,
-  getTeaStockUsage,
+  getTeaStockPool,
+  getTeaStockUsageByPool,
   getTeaWeightOptions,
 } from "@/lib/tea-pricing";
 
@@ -50,7 +52,7 @@ function parseCart(snapshot: string, teas: Tea[]): CartLine[] {
     return [];
   }
 
-  const remainingStock = new Map<number, number>();
+  const remainingStock = new Map<string, number>();
   const result: CartLine[] = [];
   for (const item of parsed) {
     if (
@@ -90,28 +92,31 @@ function parseCart(snapshot: string, teas: Tea[]): CartLine[] {
     ) {
       continue;
     }
-    const availableStock = tea.availableStock;
+    const pool = getTeaStockPool(tea, weightGrams);
+    const poolStock = pool === "loose" ? tea.looseStock : tea.availableStock;
     const stockCost = getStockUnitsPerTea(tea, weightGrams);
     if (
-      typeof availableStock === "number" &&
-      Number.isFinite(availableStock) &&
+      pool &&
+      typeof poolStock === "number" &&
+      Number.isFinite(poolStock) &&
       Number.isFinite(stockCost)
     ) {
+      const stockKey = `${pool}:${id}`;
       const remaining =
-        remainingStock.get(id) ?? Math.max(0, availableStock);
+        remainingStock.get(stockKey) ?? Math.max(0, poolStock);
       const cappedQuantity = Math.min(
         quantity,
         Math.floor((remaining + 1e-8) / stockCost),
       );
       if (cappedQuantity > 0) {
-        remainingStock.set(id, remaining - cappedQuantity * stockCost);
+        remainingStock.set(stockKey, remaining - cappedQuantity * stockCost);
         result.push({
           id,
           quantity: cappedQuantity,
           ...(weightGrams ? { weightGrams } : {}),
         });
       } else {
-        remainingStock.set(id, remaining);
+        remainingStock.set(stockKey, remaining);
       }
       continue;
     }
@@ -121,7 +126,7 @@ function parseCart(snapshot: string, teas: Tea[]): CartLine[] {
 }
 
 function getTeaCartStockUsage(tea: Tea, cart: CartLine[]) {
-  return getTeaStockUsage(
+  return getTeaStockUsageByPool(
     tea,
     cart.filter((line) => line.id === tea.id),
   );
@@ -298,15 +303,18 @@ export default function TeaStore({
       );
       if (!existing && difference < 1) return current;
       const quantity = (existing?.quantity ?? 0) + difference;
-      const availableStock = tea.availableStock;
+      const pool = getTeaStockPool(tea, weightGrams);
+      const poolStock = pool === "loose" ? tea.looseStock : tea.availableStock;
+      const unitsPerItem = getStockUnitsPerTea(tea, weightGrams);
+      const usage = getTeaCartStockUsage(tea, current);
       const usedWithoutExisting =
-        getTeaCartStockUsage(tea, current) -
-        (existing?.quantity ?? 0) * getStockUnitsPerTea(tea, weightGrams);
-      const requestedUsage =
-        usedWithoutExisting + quantity * getStockUnitsPerTea(tea, weightGrams);
+        (pool ? usage[pool] : 0) -
+        (existing?.quantity ?? 0) * unitsPerItem;
+      const requestedUsage = usedWithoutExisting + quantity * unitsPerItem;
       if (
-        typeof availableStock !== "number" ||
-        requestedUsage > availableStock + 1e-8
+        !pool ||
+        typeof poolStock !== "number" ||
+        requestedUsage > poolStock + 1e-8
       ) return current;
       if (quantity <= 0) {
         return current.filter(
@@ -336,10 +344,15 @@ export default function TeaStore({
         ? getTeaWeightOptions(tea).find(
             (option) => option.weightGrams === preferredWeight,
           )?.weightGrams ?? getTeaWeightOptions(tea).find(
-            (option) =>
-              typeof tea.availableStock === "number" &&
-              tea.availableStock + 1e-8 >=
-                getStockUnitsPerTea(tea, option.weightGrams),
+            (option) => {
+              const poolStock = option.isWholeCake
+                ? tea.availableStock
+                : tea.looseStock;
+              return (
+                typeof poolStock === "number" &&
+                poolStock + 1e-8 >= getStockUnitsPerTea(tea, option.weightGrams)
+              );
+            },
           )?.weightGrams ?? null
         : null,
     );
@@ -395,7 +408,7 @@ export default function TeaStore({
                     .reduce((sum, item) => sum + item.quantity, 0)
                 }
                 onOpen={openTea}
-                stockUsed={getTeaCartStockUsage(tea, cart)}
+                stockUsage={getTeaCartStockUsage(tea, cart)}
                 onAdd={(item) => changeQuantity(item, 1)}
                 onDecrease={(item) => changeQuantity(item, -1)}
                 onIncrease={(item) => changeQuantity(item, 1)}
@@ -454,7 +467,11 @@ export default function TeaStore({
           )?.quantity ?? 0
         }
         selectedWeight={selectedWeight}
-        stockUsed={selectedTea ? getTeaCartStockUsage(selectedTea, cart) : 0}
+        stockUsage={
+          selectedTea
+            ? getTeaCartStockUsage(selectedTea, cart)
+            : emptyTeaStockUsage()
+        }
         onWeightChange={setSelectedWeight}
         onSlideChange={setActiveSlide}
         onCloseStart={() => setTeaClosing(true)}

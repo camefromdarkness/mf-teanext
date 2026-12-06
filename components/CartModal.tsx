@@ -13,8 +13,11 @@ import {
   originalPrice,
 } from "@/components/TeaCard";
 import {
-  getTeaStockUsage,
+  getStockUnitsPerTea,
+  getTeaStockPool,
+  getTeaStockUsageByPool,
   getTeaWeightOptions,
+  type TeaStockUsage,
 } from "@/lib/tea-pricing";
 import {
   LEGAL_DOCUMENTS_VERSION,
@@ -97,19 +100,19 @@ export default function CartModal({
       (!line.tea.sellByWeight ||
         line.weightGrams === line.tea.wholeWeightGrams),
   );
-  const stockUsageByTea = new Map<number, number>();
+  const stockUsageByTea = new Map<number, TeaStockUsage>();
   for (const tea of teas) {
     const teaLines = lines.filter((line) => line.tea.id === tea.id);
     if (teaLines.length > 0) {
-      stockUsageByTea.set(tea.id, getTeaStockUsage(tea, teaLines));
+      stockUsageByTea.set(tea.id, getTeaStockUsageByPool(tea, teaLines));
     }
   }
-  const hasUnavailableQuantity = lines.some(({ tea }) => {
-    const stock = tea.availableStock;
-    return (
-      typeof stock !== "number" ||
-      (stockUsageByTea.get(tea.id) ?? 0) > stock + 1e-8
-    );
+  const hasUnavailableQuantity = lines.some(({ tea, weightGrams }) => {
+    const pool = getTeaStockPool(tea, weightGrams);
+    if (!pool) return true;
+    const stock = pool === "loose" ? tea.looseStock : tea.availableStock;
+    if (typeof stock !== "number") return true;
+    return (stockUsageByTea.get(tea.id)?.[pool] ?? 0) > stock + 1e-8;
   });
   const hasCurrentLegalAcceptance =
     profile?.legalDocsVersion === LEGAL_DOCUMENTS_VERSION &&
@@ -389,13 +392,15 @@ export default function CartModal({
             </div>
           ) : (
             lines.map(({ tea, quantity, weightGrams }) => {
-              const availableStock = tea.availableStock;
+              const pool = getTeaStockPool(tea, weightGrams);
+              const poolStock = pool === "loose" ? tea.looseStock : tea.availableStock;
               const canIncrease =
-                typeof availableStock === "number" &&
-                availableStock -
-                  (stockUsageByTea.get(tea.id) ?? 0) +
+                pool !== null &&
+                typeof poolStock === "number" &&
+                poolStock -
+                  (stockUsageByTea.get(tea.id)?.[pool] ?? 0) +
                   1e-8 >=
-                  (getTeaStockUsage(tea, [{ quantity: 1, weightGrams }]));
+                  getStockUnitsPerTea(tea, weightGrams);
               return (
               <div className="cart-item" key={`${tea.id}:${weightGrams ?? "unit"}`}>
                 <div className="cart-item-image">

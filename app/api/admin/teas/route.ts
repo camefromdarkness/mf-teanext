@@ -7,6 +7,7 @@ import { toTea } from "@/lib/teas";
 type TeaInput = {
   id?: number;
   moyskladAssortmentId: string;
+  looseAssortmentId: string | null;
   type: string;
   name: string;
   shortDesc: string;
@@ -72,6 +73,15 @@ function parseTeaInput(value: unknown): TeaInput | null {
     (input.description as string).length > 10_000 ||
     typeof input.moyskladAssortmentId !== "string" ||
     !/^[0-9a-f-]{36}$/i.test(input.moyskladAssortmentId) ||
+    !(
+      input.looseAssortmentId === null ||
+      (typeof input.looseAssortmentId === "string" &&
+        /^[0-9a-f-]{36}$/i.test(input.looseAssortmentId))
+    ) ||
+    (sellByWeight &&
+      (typeof input.looseAssortmentId !== "string" ||
+        input.looseAssortmentId === input.moyskladAssortmentId)) ||
+    (!sellByWeight && input.looseAssortmentId !== null) ||
     !Number.isSafeInteger(input.price) ||
     (input.price as number) < 1 ||
     (input.price as number) > 10_000_000 ||
@@ -132,6 +142,7 @@ function parseTeaInput(value: unknown): TeaInput | null {
   return {
     ...(input.id === undefined ? {} : { id: input.id as number }),
     moyskladAssortmentId: input.moyskladAssortmentId as string,
+    looseAssortmentId: input.looseAssortmentId as string | null,
     type: (input.type as string).trim(),
     name: (input.name as string).trim(),
     shortDesc: (input.shortDesc as string).trim(),
@@ -183,6 +194,7 @@ export async function POST(request: Request) {
   }
   const teaData = {
     moyskladAssortmentId: input.moyskladAssortmentId,
+    looseAssortmentId: input.looseAssortmentId,
     type: input.type,
     name: input.name,
     shortDesc: input.shortDesc,
@@ -200,7 +212,12 @@ export async function POST(request: Request) {
       const duplicateLink = await transaction.tea.findFirst({
         where: {
           ...(input.id ? { id: { not: input.id } } : {}),
-          moyskladAssortmentId: input.moyskladAssortmentId,
+          OR: [
+            { moyskladAssortmentId: input.moyskladAssortmentId },
+            ...(input.looseAssortmentId
+              ? [{ looseAssortmentId: input.looseAssortmentId }]
+              : []),
+          ],
         },
         select: { id: true },
       });
