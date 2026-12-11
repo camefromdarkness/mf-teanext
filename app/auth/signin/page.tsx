@@ -67,9 +67,6 @@ async function SignInContent({ searchParams }: SignInPageProps) {
           vkReady={Boolean(
             process.env.AUTH_VKID_ID && process.env.AUTH_VKID_SECRET,
           )}
-          telegramReady={Boolean(
-            process.env.AUTH_TELEGRAM_ID && process.env.AUTH_TELEGRAM_SECRET,
-          )}
         />
       </section>
     </main>

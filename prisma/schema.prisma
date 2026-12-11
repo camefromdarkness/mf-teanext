@@ -130,6 +130,10 @@ model Order {
   userId                        String?
   contactName                   String?
   phoneNumber                   String      @db.VarChar(32)
+  legalDocsAcknowledgedAt       DateTime?
+  legalDocsVersion              String?
+  personalDataConsentAt         DateTime?
+  personalDataConsentVersion    String?
   status                        OrderStatus @default(PENDING)
   moyskladStatus                String?
   moyskladStatusType            String?

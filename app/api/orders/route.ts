@@ -132,12 +132,7 @@ function orderResponse(order: {
 
 export async function POST(request: Request) {
   const session = await auth();
-  if (!session?.user) {
-    return NextResponse.json(
-      { error: "Войдите в аккаунт, чтобы оформить заказ.", code: "AUTH_REQUIRED" },
-      { status: 401 },
-    );
-  }
+  const userId = session?.user?.id ?? null;
 
   let body: unknown;
   try {
@@ -197,62 +192,111 @@ export async function POST(request: Request) {
     );
   }
 
+  let phoneNumber = "";
   try {
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: {
-        name: true,
-        phoneNumber: true,
-        legalDocsVersion: true,
-        personalDataConsentVersion: true,
-      },
-    });
-    if (!user) {
-      return NextResponse.json(
-        { error: "Аккаунт не найден. Войдите снова.", code: "AUTH_REQUIRED" },
-        { status: 401 },
-      );
-    }
-    if (!user.phoneNumber) {
-      return NextResponse.json(
-        {
-          error: "Добавьте номер телефона в профиле — он нужен для связи по заказу.",
-          code: "PROFILE_REQUIRED",
+    let contactName: string | null;
+    let legalDocsAcknowledgedAt: Date;
+    let personalDataConsentAt: Date;
+    if (userId) {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: {
+          name: true,
+          phoneNumber: true,
+          legalDocsVersion: true,
+          legalDocsAcknowledgedAt: true,
+          personalDataConsentVersion: true,
+          personalDataConsentAt: true,
         },
-        { status: 409 },
-      );
-    }
-    if (
-      user.legalDocsVersion !== LEGAL_DOCUMENTS_VERSION ||
-      user.personalDataConsentVersion !== PERSONAL_DATA_CONSENT_VERSION
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "Перед оформлением заказа подтвердите ознакомление с условиями и согласие на обработку данных в профиле.",
-          code: "LEGAL_ACCEPTANCE_REQUIRED",
-        },
-        { status: 409 },
-      );
-    }
-    const contactName = user.name;
-    const phoneNumber = normalizeRussianPhone(user.phoneNumber);
-    if (!phoneNumber) {
-      return NextResponse.json(
-        {
-          error:
-            "Обновите номер телефона в профиле. Укажите корректный российский номер.",
-          code: "PROFILE_REQUIRED",
-        },
-        { status: 409 },
-      );
+      });
+      if (!user) {
+        return NextResponse.json(
+          { error: "Аккаунт не найден. Войдите снова.", code: "AUTH_REQUIRED" },
+          { status: 401 },
+        );
+      }
+      if (!user.phoneNumber) {
+        return NextResponse.json(
+          {
+            error: "Добавьте номер телефона в профиле — он нужен для связи по заказу.",
+            code: "PROFILE_REQUIRED",
+          },
+          { status: 409 },
+        );
+      }
+      if (
+        user.legalDocsVersion !== LEGAL_DOCUMENTS_VERSION ||
+        user.personalDataConsentVersion !== PERSONAL_DATA_CONSENT_VERSION ||
+        !user.legalDocsAcknowledgedAt ||
+        !user.personalDataConsentAt
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Перед оформлением заказа подтвердите ознакомление с условиями и согласие на обработку данных в профиле.",
+            code: "LEGAL_ACCEPTANCE_REQUIRED",
+          },
+          { status: 409 },
+        );
+      }
+      contactName = user.name;
+      phoneNumber = normalizeRussianPhone(user.phoneNumber) ?? "";
+      legalDocsAcknowledgedAt = user.legalDocsAcknowledgedAt;
+      personalDataConsentAt = user.personalDataConsentAt;
+      if (!phoneNumber) {
+        return NextResponse.json(
+          {
+            error:
+              "Обновите номер телефона в профиле. Укажите корректный российский номер.",
+            code: "PROFILE_REQUIRED",
+          },
+          { status: 409 },
+        );
+      }
+    } else {
+      if (
+        !("phoneNumber" in body) ||
+        typeof body.phoneNumber !== "string" ||
+        !("legalDocsAcknowledged" in body) ||
+        body.legalDocsAcknowledged !== true ||
+        !("consentedToPersonalData" in body) ||
+        body.consentedToPersonalData !== true ||
+        ("name" in body &&
+          (typeof body.name !== "string" || body.name.trim().length > 120))
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Укажите телефон и подтвердите оферту и согласие на обработку данных.",
+            code: "LEGAL_ACCEPTANCE_REQUIRED",
+          },
+          { status: 400 },
+        );
+      }
+      phoneNumber = normalizeRussianPhone(body.phoneNumber) ?? "";
+      if (!phoneNumber) {
+        return NextResponse.json(
+          { error: "Укажите корректный российский номер телефона." },
+          { status: 400 },
+        );
+      }
+      contactName =
+        "name" in body && typeof body.name === "string" && body.name.trim()
+          ? body.name.trim()
+          : null;
+      legalDocsAcknowledgedAt = new Date();
+      personalDataConsentAt = legalDocsAcknowledgedAt;
     }
 
     let order = await prisma.order.findUnique({
       where: { checkoutKey: body.checkoutKey },
       include: { items: true },
     });
-    if (order && order.userId !== session.user.id) {
+    if (
+      order &&
+      (order.userId !== userId ||
+        (!userId && order.phoneNumber !== phoneNumber))
+    ) {
       return NextResponse.json(
         { error: "Не удалось проверить этот заказ. Обновите страницу." },
         { status: 409 },
@@ -360,19 +404,23 @@ export async function POST(request: Request) {
         );
       }
 
-      const userId = session.user.id;
+      const customerLockKey = userId ?? phoneNumber;
 
       try {
         order = await prisma.$transaction(async (tx) => {
           await tx.$queryRaw`
             WITH lock_guard AS MATERIALIZED (
-              SELECT pg_advisory_xact_lock(846210, hashtext(${userId}))
+              SELECT pg_advisory_xact_lock(846210, hashtext(${customerLockKey}))
             )
             SELECT 1 AS locked FROM lock_guard
           `;
           const retry = await tx.order.findUnique({ where: { checkoutKey }, include: { items: true } });
           if (retry) return retry;
-          const pendingCount = await tx.order.count({ where: { userId, status: "PENDING" } });
+          const pendingCount = await tx.order.count({
+            where: userId
+              ? { userId, status: "PENDING" }
+              : { userId: null, phoneNumber, status: "PENDING" },
+          });
           if (pendingCount >= MAX_PENDING_ORDERS_PER_USER) {
             throw new PendingOrderLimitError();
           }
@@ -407,7 +455,19 @@ export async function POST(request: Request) {
             }
           }
           return tx.order.create({
-            data: { checkoutKey, moyskladSyncRequired: true, userId, contactName, phoneNumber, total, items: { create: preparedItems } },
+            data: {
+              checkoutKey,
+              moyskladSyncRequired: true,
+              userId,
+              contactName,
+              phoneNumber,
+              legalDocsAcknowledgedAt,
+              legalDocsVersion: LEGAL_DOCUMENTS_VERSION,
+              personalDataConsentAt,
+              personalDataConsentVersion: PERSONAL_DATA_CONSENT_VERSION,
+              total,
+              items: { create: preparedItems },
+            },
             include: { items: true },
           });
         }) as NonNullable<typeof order>;
@@ -440,7 +500,11 @@ export async function POST(request: Request) {
           throw error;
         }
       }
-      if (!order || order.userId !== session.user.id) {
+      if (
+        !order ||
+        order.userId !== userId ||
+        (!userId && order.phoneNumber !== phoneNumber)
+      ) {
         throw new Error("Не удалось сохранить заказ.");
       }
     }
@@ -516,7 +580,8 @@ export async function POST(request: Request) {
       await prisma.order.deleteMany({
         where: {
           checkoutKey: (body as { checkoutKey?: string }).checkoutKey,
-          userId: session.user.id,
+          userId,
+          ...(!userId ? { phoneNumber } : {}),
           status: "PENDING",
           moyskladOrderId: null,
         },

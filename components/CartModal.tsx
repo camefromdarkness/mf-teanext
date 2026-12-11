@@ -23,6 +23,9 @@ import {
   LEGAL_DOCUMENTS_VERSION,
   PERSONAL_DATA_CONSENT_VERSION,
 } from "@/lib/legal-consent";
+import { normalizeRussianPhone } from "@/lib/phone";
+import { buildOrderMessage, VK_CUSTOMER_URL } from "@/lib/order-message";
+import VkOrderActions from "@/components/VkOrderActions";
 
 type CartModalProps = {
   open: boolean;
@@ -67,12 +70,16 @@ export default function CartModal({
     "idle" | "loading" | "ready" | "unauthenticated" | "error"
   >("idle");
   const [profileRetry, setProfileRetry] = useState(0);
+  const [guestPhoneNumber, setGuestPhoneNumber] = useState("");
+  const [guestOfferAccepted, setGuestOfferAccepted] = useState(false);
+  const [guestDataConsentAccepted, setGuestDataConsentAccepted] = useState(false);
   const checkoutKey = useRef<string | null>(null);
   const [checkoutState, setCheckoutState] = useState<{
     message: string;
     href?: string;
     linkLabel?: string;
     success?: boolean;
+    orderMessage?: string;
   } | null>(null);
   const lines = cart.flatMap((line) => {
     const tea = teas.find((item) => item.id === line.id);
@@ -174,28 +181,22 @@ export default function CartModal({
     checkoutKey.current = null;
   }, [cart]);
 
-  useEffect(() => {
-    const telegramUrl = checkoutState?.success ? checkoutState.href : undefined;
-    if (!telegramUrl) return;
-
-    const redirectTimer = window.setTimeout(() => {
-      window.location.assign(telegramUrl);
-    }, 1800);
-
-    return () => window.clearTimeout(redirectTimer);
-  }, [checkoutState]);
-
   function close() {
     setCheckoutState(null);
     onClose();
   }
 
   async function checkout() {
+    const isGuest = profileStatus === "unauthenticated";
+    const hasGuestDetails =
+      Boolean(normalizeRussianPhone(guestPhoneNumber)) &&
+      guestOfferAccepted &&
+      guestDataConsentAccepted;
+    const hasAccountDetails =
+      Boolean(profile?.phoneNumber) && hasCurrentLegalAcceptance;
     if (
       !lines.length ||
-      profileStatus !== "ready" ||
-      !profile?.phoneNumber ||
-      !hasCurrentLegalAcceptance
+      (isGuest ? !hasGuestDetails : profileStatus !== "ready" || !hasAccountDetails)
     ) return;
     setSubmitting(true);
     setCheckoutState(null);
@@ -214,6 +215,13 @@ export default function CartModal({
               quantity,
               ...(tea.sellByWeight ? { weightGrams } : {}),
             })),
+            ...(isGuest
+              ? {
+                  phoneNumber: guestPhoneNumber,
+                  legalDocsAcknowledged: guestOfferAccepted,
+                  consentedToPersonalData: guestDataConsentAccepted,
+                }
+              : {}),
           }),
         });
         result = await response.json();
@@ -262,6 +270,7 @@ export default function CartModal({
             : code === "PROFILE_REQUIRED"
               ? { href: "/account", linkLabel: "Добавить телефон в профиле" }
               : code === "LEGAL_ACCEPTANCE_REQUIRED"
+                && profileStatus === "ready"
                 ? {
                     href: "/account",
                     linkLabel: "Подтвердить согласия в профиле",
@@ -288,42 +297,42 @@ export default function CartModal({
         throw new Error("Сервер вернул некорректные данные заказа.");
       }
 
-      const message = [
-        `Здравствуйте! Хочу подтвердить заказ №${result.orderId.slice(-8).toUpperCase()}.`,
-        `Имя: ${result.name ?? "не указано"}`,
-        `Телефон: ${result.phoneNumber}`,
-        "",
-        ...result.items.map((item, index) => {
-          if (
-            typeof item !== "object" ||
-            item === null ||
-            !("name" in item) ||
-            typeof item.name !== "string" ||
-            !("quantity" in item) ||
-            typeof item.quantity !== "number" ||
-            !("unitPrice" in item) ||
-            typeof item.unitPrice !== "number" ||
-            !("unit" in item) ||
-            typeof item.unit !== "string"
-          ) {
-            throw new Error("Сервер вернул некорректный состав заказа.");
-          }
-          const itemTotal = item.unitPrice * item.quantity;
-          const unit = item.unit.endsWith("г")
-            ? ` (${item.unit})`
-            : ` ${item.unit}`;
-          return `${index + 1}. ${item.name} — ${item.quantity} × ${formatPrice(item.unitPrice)} ₽${unit} = ${formatPrice(itemTotal)} ₽`;
-        }),
-        "",
-        `Итого: ${formatPrice(result.total)} ₽`,
-      ].join("\n");
-      const telegramUrl = `https://t.me/mf_administration?text=${encodeURIComponent(message)}`;
+      const orderItems = result.items.map((item) => {
+        if (
+          typeof item !== "object" ||
+          item === null ||
+          !("name" in item) ||
+          typeof item.name !== "string" ||
+          !("quantity" in item) ||
+          typeof item.quantity !== "number" ||
+          !("unitPrice" in item) ||
+          typeof item.unitPrice !== "number" ||
+          !("unit" in item) ||
+          typeof item.unit !== "string"
+        ) {
+          throw new Error("Сервер вернул некорректный состав заказа.");
+        }
+        return {
+          teaName: item.name,
+          quantity: item.quantity,
+          unitPrice: item.unitPrice,
+          teaUnit: item.unit,
+        };
+      });
+      const orderMessage = buildOrderMessage({
+        id: result.orderId,
+        contactName: result.name,
+        phoneNumber: result.phoneNumber,
+        total: result.total,
+        items: orderItems,
+      });
       checkoutKey.current = null;
       setCheckoutState({
-        message: `Заказ WEB-${result.orderId.slice(-8).toUpperCase()} на ${formatPrice(result.total)} ₽ создан в МойСклад. Через пару секунд откроется Telegram для подтверждения заказа.`,
-        href: telegramUrl,
-        linkLabel: "Перейти в Telegram и отправить заказ",
+        message: `Заказ WEB-${result.orderId.slice(-8).toUpperCase()} на ${formatPrice(result.total)} ₽ создан. Скопируйте его текст и отправьте заказчику во VK.`,
+        href: VK_CUSTOMER_URL,
+        linkLabel: "Открыть страницу заказчика во VK",
         success: true,
+        orderMessage,
       });
       onOrderCreated();
     } catch (error) {
@@ -474,8 +483,8 @@ export default function CartModal({
           )}
           {profileStatus === "unauthenticated" && (
             <div className="cart-profile-message">
-              <p>Чтобы оформить заказ, войдите через соцсеть.</p>
-              <Link href="/auth/signin?callbackUrl=%2F">Войти в аккаунт</Link>
+              <p>Можно оформить заказ без регистрации — укажите номер телефона.</p>
+              <Link href="/auth/signin?callbackUrl=%2F">Или войдите через VK ID</Link>
             </div>
           )}
           {profileStatus === "error" && (
@@ -525,6 +534,49 @@ export default function CartModal({
               )}
             </div>
           )}
+          {profileStatus === "unauthenticated" && (
+            <div className="cart-profile-fields">
+              <label>
+                Телефон для связи
+                <input
+                  type="tel"
+                  autoComplete="tel"
+                  inputMode="tel"
+                  maxLength={24}
+                  placeholder="+7 999 123-45-67"
+                  required
+                  value={guestPhoneNumber}
+                  onChange={(event) => setGuestPhoneNumber(event.target.value)}
+                />
+              </label>
+              <fieldset className="cart-legal-consent">
+                <label className="cart-legal-check">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={guestOfferAccepted}
+                    onChange={(event) => setGuestOfferAccepted(event.target.checked)}
+                  />
+                  <span>
+                    Принимаю условия{" "}
+                    <Link href="/terms">публичной оферты</Link>.
+                  </span>
+                </label>
+                <label className="cart-legal-check">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={guestDataConsentAccepted}
+                    onChange={(event) => setGuestDataConsentAccepted(event.target.checked)}
+                  />
+                  <span>
+                    Даю согласие на обработку данных для оформления заказа.{" "}
+                    <Link href="/personal-data-consent">Текст согласия</Link>
+                  </span>
+                </label>
+              </fieldset>
+            </div>
+          )}
           {!checkoutState?.success && (
             <>
               <div className="cart-total">
@@ -560,9 +612,14 @@ export default function CartModal({
                 lines.length === 0 ||
                 submitting ||
                 hasUnavailableQuantity ||
-                profileStatus !== "ready" ||
-                !profile?.phoneNumber ||
-                !hasCurrentLegalAcceptance
+                (profileStatus === "ready" &&
+                  (!profile?.phoneNumber || !hasCurrentLegalAcceptance)) ||
+                (profileStatus === "unauthenticated" &&
+                  (!normalizeRussianPhone(guestPhoneNumber) ||
+                    !guestOfferAccepted ||
+                    !guestDataConsentAccepted)) ||
+                (profileStatus !== "ready" &&
+                  profileStatus !== "unauthenticated")
               }
               onClick={checkout}
             >
@@ -572,7 +629,9 @@ export default function CartModal({
           {checkoutState && (
             <div className="cart-checkout-result" role="status">
               <p>{checkoutState.message}</p>
-              {checkoutState.href &&
+              {checkoutState.orderMessage ? (
+                <VkOrderActions message={checkoutState.orderMessage} />
+              ) : checkoutState.href &&
                 (checkoutState.href.startsWith("https://") ? (
                   <a
                     href={checkoutState.href}

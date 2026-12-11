@@ -153,8 +153,8 @@ export default function AccountProfileForm({
           />
           <span className="account-field-hint">
             Введите российский номер с +7, 8 или без кода страны. Мы приведём
-            его к формату +7 (999) 123-45-67. Telegram не передаёт номер
-            автоматически.
+            его к формату +7 (999) 123-45-67. VK ID не передаёт номер телефона
+            сайту автоматически.
           </span>
         </label>
         {requiresLegalAcceptance && (
@@ -185,8 +185,8 @@ export default function AccountProfileForm({
                 required
               />
               <span>
-                Даю отдельное согласие на обработку персональных данных для
-                работы аккаунта, связи и оформления заказа.{" "}
+              Даю отдельное согласие на обработку персональных данных для
+              связи и оформления заказа.{" "}
                 <Link href="/personal-data-consent">
                   Текст согласия
                 </Link>

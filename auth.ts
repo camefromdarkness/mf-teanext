@@ -1,5 +1,5 @@
 import NextAuth from "next-auth";
-import type { OAuthConfig, OIDCConfig } from "next-auth/providers";
+import type { OAuthConfig } from "next-auth/providers";
 import type {
   TokenEndpointHandler,
   UserinfoEndpointHandler,
@@ -17,14 +17,6 @@ type VkProfile = {
   email?: string;
   avatar?: string;
   photo?: string;
-};
-
-type TelegramProfile = {
-  sub: string;
-  id?: string | number;
-  name?: string;
-  preferred_username?: string;
-  picture?: string;
 };
 
 type VkTokenRequestContext = {
@@ -193,70 +185,12 @@ const vkIdProvider: OAuthConfig<VkProfile> = {
   },
 };
 
-const telegramProvider: OIDCConfig<TelegramProfile> = {
-  id: "telegram",
-  name: "Telegram",
-  type: "oidc",
-  issuer: "https://oauth.telegram.org",
-  clientId: process.env.AUTH_TELEGRAM_ID ?? "",
-  clientSecret: process.env.AUTH_TELEGRAM_SECRET ?? "",
-  token: "https://oauth.telegram.org/token",
-  authorization: {
-    params: {
-      scope: "openid profile",
-      origin: process.env.AUTH_URL
-        ? new URL(process.env.AUTH_URL).origin
-        : undefined,
-    },
-  },
-  checks: ["pkce", "nonce"],
-  idToken: true,
-  profile(profile) {
-    return {
-      id: profile.sub,
-      name: profile.name ?? profile.preferred_username ?? "Пользователь Telegram",
-      image: profile.picture ?? null,
-    };
-  },
-  account() {
-    return {
-      access_token: undefined,
-      refresh_token: undefined,
-      id_token: undefined,
-      expires_at: undefined,
-    };
-  },
-};
-
-function superAdminTelegramIds() {
-  const configuredIds = process.env.SUPER_ADMIN_TELEGRAM_IDS ?? "";
-  return new Set(
-    configuredIds
-      .split(",")
-      .map((id) => id.trim())
-      .filter(Boolean),
-  );
-}
-
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
-  providers: [vkIdProvider, telegramProvider],
+  providers: [vkIdProvider],
   pages: { signIn: "/auth/signin" },
   session: { strategy: "database" },
   callbacks: {
-    async signIn({ user, account }) {
-      if (
-        account?.provider === "telegram" &&
-        superAdminTelegramIds().has(account.providerAccountId) &&
-        user.id
-      ) {
-        await prisma.user.update({
-          where: { id: user.id },
-          data: { role: "SUPER_ADMIN" },
-        });
-      }
-      return true;
-    },
     session({ session, user }) {
       if (session.user) {
         session.user.id = user.id;

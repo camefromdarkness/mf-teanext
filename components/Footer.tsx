@@ -4,43 +4,37 @@ export default function Footer() {
   return (
     <footer>
       <div className="footer-content">
-        <div className="footer-block">
-          <h3>Покупателям</h3>
-          <p>
-            Заказы подтверждаются продавцом. Оплата через Ozon оформляется
-            отдельно в магазине продавца во ВКонтакте, не на этом сайте.
-          </p>
-          <Link href="/terms">Публичная оферта и условия продажи</Link>
-          <Link href="/privacy">Политика обработки персональных данных</Link>
-          <Link href="/personal-data-consent">Согласие на обработку данных</Link>
+        <div className="footer-brand">
+          <p className="footer-brand-name">MF-TEA</p>
+          <p className="footer-brand-tagline">Настоящий китайский чай</p>
         </div>
-        <div className="footer-block">
-          <h3>Продавец</h3>
+
+        <div className="footer-middle">
+          <div className="footer-block">
+            <h3>Покупателям</h3>
+            <Link href="/payment-delivery">Оплата и доставка</Link>
+            <Link href="/returns">Возврат товаров</Link>
+            <Link href="/requisites">Контакты и реквизиты</Link>
+          </div>
+          <div className="footer-block">
+            <h3>Правовая информация</h3>
+            <Link href="/terms">Публичная оферта</Link>
+            <Link href="/privacy">Политика персональных данных</Link>
+            <Link href="/personal-data-consent">Согласие на обработку данных</Link>
+          </div>
+        </div>
+
+        <div className="footer-details">
+          <a href="tel:+79510549280">+7 (951) 054-92-80</a>
+          <a href="mailto:mf-tea@yandex.ru">mf-tea@yandex.ru</a>
           <p>ИП Саржанов Андрей Радикович</p>
-          <p>ИНН: 132610343597</p>
-          <p>ОГРНИП: [указать]</p>
-          <p>Адрес: [указать]</p>
-        </div>
-        <div className="footer-block">
-          <h3>Контакты</h3>
-          <a href="tel:+79603322235">+7 (960) 332-22-35</a>
-          <a href="mailto:mf.tea@ya.ru">mf.tea@ya.ru</a>
-          <p>Ежедневно, 10:00–20:00</p>
-        </div>
-        <div className="footer-block">
-          <h3>Доставка</h3>
-          <p>Ozon, оформление продавцом вручную.</p>
-          <p>Стоимость и срок сообщаются до подтверждения заказа.</p>
-        </div>
-        <div className="footer-block">
-          <h3>Мы в соцсетях</h3>
-          <a href="https://t.me/mf_administration">Telegram</a>
-          <a href="https://vk.ru/mftea">ВКонтакте</a>
+          <p>ИНН 132610343597 · ОГРНИП 317132600001448</p>
         </div>
       </div>
-      <div className="copyright">
-        © 2026 MOON FLOWER · Юридические документы — проект, заполните реквизиты
-        до начала продаж
+
+      <div className="footer-bottom">
+        <p>© 2026 MF-TEA</p>
+        <div className="payment-badge" aria-label="Ozon Pay">ozon pay</div>
       </div>
     </footer>
   );

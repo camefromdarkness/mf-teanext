@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getSiteUrl, isPublicSiteConfigured } from "@/lib/site-url";
+import Footer from "@/components/Footer";
 import "./globals.css";
 
 export function generateMetadata(): Metadata {
@@ -52,7 +53,10 @@ export function generateMetadata(): Metadata {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ru">
-      <body>{children}</body>
+      <body>
+        {children}
+        <Footer />
+      </body>
     </html>
   );
 }

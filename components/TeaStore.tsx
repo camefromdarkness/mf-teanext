@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import CartModal from "@/components/CartModal";
-import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import SearchFilters from "@/components/SearchFilters";
 import TeaCard from "@/components/TeaCard";
@@ -452,7 +451,6 @@ export default function TeaStore({
           </nav>
         )}
       </main>
-      <Footer />
       <TeaModal
         tea={selectedTea ? currentTeas.find((item) => item.id === selectedTea.id) ?? selectedTea : null}
         slide={activeSlide}

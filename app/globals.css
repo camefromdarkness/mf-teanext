@@ -1497,9 +1497,10 @@
     footer {
         background: #000000;
         color: #777;
-        padding: 50px 20px 25px;
+        padding: 46px 32px 24px;
         margin-top: 30px;
         position: relative;
+        border-top: 1px solid rgba(255,255,255,0.08);
     }
 
     footer::before {
@@ -1521,17 +1522,62 @@
         max-width: 1300px;
         margin: 0 auto;
         display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        gap: 30px;
+        grid-template-columns: 1fr;
+        gap: 24px;
+    }
+
+    .footer-brand {
+        padding-bottom: 22px;
+        border-bottom: 1px solid #555;
+    }
+
+    .footer-brand-name {
+        color: #fff;
+        font-size: 1.15rem;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        margin: 0 0 8px;
+    }
+
+    .footer-brand-tagline {
+        color: #aaa;
+        font-size: 0.95rem;
+        margin: 0;
+    }
+
+    .footer-middle {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 40px;
+        padding: 4px 0 22px;
+        border-bottom: 1px solid #555;
+    }
+
+    .footer-details {
+        padding: 0 0 22px;
+        border-bottom: 1px solid #555;
+    }
+
+    .footer-details a,
+    .footer-details p {
+        color: #aaa;
+        text-decoration: none;
+        margin: 0 0 8px;
+        display: block;
+        font-size: 0.95rem;
+    }
+
+    .footer-details a:hover {
+        color: #fff;
     }
 
     .footer-block h3 {
-        font-size: 0.85em;
-        margin-bottom: 15px;
+        font-size: 1rem;
+        margin-bottom: 12px;
         color: #ffffff;
-        font-weight: 500;
-        letter-spacing: 2px;
-        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: 0;
+        text-transform: none;
     }
 
     .footer-block p, .footer-block a {
@@ -1539,7 +1585,7 @@
         text-decoration: none;
         margin-bottom: 8px;
         display: block;
-        font-size: 0.85em;
+        font-size: 0.95em;
         transition: color 0.2s;
         font-weight: 300;
     }
@@ -1548,13 +1594,45 @@
         color: #ffffff;
     }
 
-    .copyright {
-        text-align: center;
-        margin-top: 40px;
-        padding-top: 20px;
-        color: #777;
-        font-size: 0.75em;
-        letter-spacing: 1px;
+    .footer-bottom {
+        max-width: 1300px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+    }
+
+    .footer-bottom p {
+        color: #aaa;
+        margin: 0;
+        font-size: 0.95rem;
+    }
+
+    .payment-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 92px;
+        height: 42px;
+        padding: 0 12px;
+        border-radius: 6px;
+        background: #2364ff;
+        color: #fff;
+        font-size: 0.95rem;
+        font-weight: 600;
+        letter-spacing: -0.2px;
+    }
+
+    @media (max-width: 600px) {
+        .footer-middle {
+            grid-template-columns: 1fr;
+            gap: 22px;
+        }
+
+        .footer-bottom {
+            align-items: flex-end;
+        }
     }
 
     @media (max-width: 600px) {
@@ -2260,10 +2338,6 @@
         font-weight: 700;
     }
 
-    .signin-telegram .signin-provider-icon {
-        color: #38a8e8;
-    }
-
     .signin-setup-note,
     .signin-error {
         color: #999;
@@ -2580,12 +2654,56 @@
         margin-top: 12px;
     }
 
-    .account-order-send {
-        display: inline-flex;
+    .vk-order-actions {
+        display: grid;
+        justify-items: start;
+        gap: 8px;
         margin-top: 14px;
+    }
+
+    .vk-order-actions button {
+        padding: 8px 11px;
+        border: 1px solid #d6bd7f;
+        border-radius: 4px;
+        background: transparent;
+        color: #d6bd7f;
+        font: inherit;
+        cursor: pointer;
+    }
+
+    .vk-order-actions a {
         color: #d6bd7f;
         font-size: 0.82rem;
         text-underline-offset: 3px;
+    }
+
+    .vk-order-actions p {
+        color: #999;
+        font-size: 0.75rem;
+    }
+
+    .vk-order-actions details {
+        width: 100%;
+        color: #aaa;
+        font-size: 0.78rem;
+    }
+
+    .vk-order-actions summary {
+        cursor: pointer;
+    }
+
+    .vk-order-actions textarea {
+        width: 100%;
+        min-height: 120px;
+        margin-top: 8px;
+        padding: 10px;
+        border: 1px solid #393939;
+        border-radius: 4px;
+        background: #101010;
+        color: #eee;
+        font: inherit;
+        line-height: 1.5;
+        resize: vertical;
     }
 
     .account-signout {
@@ -2680,6 +2798,31 @@
         background: #101010;
         color: #eee;
         font: inherit;
+    }
+    .cart-legal-consent {
+        display: grid;
+        gap: 12px;
+        margin: 0;
+        padding: 14px;
+        border: 1px solid #75633c;
+        border-radius: 5px;
+        background: #17140e;
+    }
+    .cart-profile-fields .cart-legal-check {
+        display: grid;
+        grid-template-columns: 20px minmax(0, 1fr);
+        align-items: start;
+        gap: 10px;
+        color: #d8d8d8;
+        font-size: 0.78rem;
+        line-height: 1.55;
+    }
+    .cart-profile-fields .cart-legal-check input {
+        width: 20px;
+        height: 20px;
+        margin-top: 1px;
+        padding: 0;
+        accent-color: #d6bd7f;
     }
     .cart-profile-fields a,
     .cart-profile-message a { color: #d6bd7f; }

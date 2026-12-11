@@ -7,6 +7,8 @@ import { auth } from "@/auth";
 import AccountTabs from "@/components/AccountTabs";
 import AccountProfileForm from "@/components/AccountProfileForm";
 import SignOutButton from "@/components/SignOutButton";
+import VkOrderActions from "@/components/VkOrderActions";
+import { buildOrderMessage } from "@/lib/order-message";
 import { prisma } from "@/lib/prisma";
 import { getMoyskladOrderAutoCancelHours } from "@/lib/order-policy";
 
@@ -125,19 +127,7 @@ async function AccountContent() {
                       ["Отменен", "Отклонен", "Удален", "Возврат"].includes(
                         order.moyskladStatus ?? "",
                       );
-                    const telegramMessage = [
-                      `Здравствуйте! Хочу подтвердить заказ №${order.id.slice(-8).toUpperCase()}.`,
-                      `Имя: ${order.contactName ?? "не указано"}`,
-                      `Телефон: ${order.phoneNumber}`,
-                      "",
-                      ...order.items.map(
-                        (item, index) =>
-                          `${index + 1}. ${item.teaName} — ${item.quantity} шт. × ${item.unitPrice.toLocaleString("ru-RU")} ₽ ${item.teaUnit} = ${(item.quantity * item.unitPrice).toLocaleString("ru-RU")} ₽`,
-                      ),
-                      "",
-                      `Итого: ${order.total.toLocaleString("ru-RU")} ₽`,
-                    ].join("\n");
-                    const telegramUrl = `https://t.me/mf_administration?text=${encodeURIComponent(telegramMessage)}`;
+                    const orderMessage = buildOrderMessage(order);
 
                     return (
                       <article className="account-order" key={order.id}>
@@ -204,20 +194,13 @@ async function AccountContent() {
                         ) : (
                           <>
                             <p className="account-order-note">
-                              Заказ будет принят после отправки сообщения и
-                              подтверждения магазином.
+                              Скопируйте текст заказа и отправьте его заказчику
+                              во VK для подтверждения.
                             </p>
                             <p className="account-order-note">
                               Если заказ не подтвердят и его статус в МойСклад останется «Новый», он автоматически отменится через {getMoyskladOrderAutoCancelHours()} ч.
                             </p>
-                            <a
-                              className="account-order-send"
-                              href={telegramUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Отправить заказ в Telegram
-                            </a>
+                            <VkOrderActions message={orderMessage} />
                           </>
                         )}
                       </article>
