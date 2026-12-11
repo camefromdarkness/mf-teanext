@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="32" viewBox="0 0 96 32" fill="none" role="img" aria-label="Ozon Pay">
+  <rect width="96" height="32" rx="6" fill="#005BFF"/>
+  <text x="11" y="21" fill="#FFFFFF" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-weight="900" font-size="14.5" letter-spacing="0.02em">OZON</text>
+  <rect x="57" y="7" width="30" height="18" rx="4" fill="#F1117E"/>
+  <text x="72" y="19.5" fill="#FFFFFF" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif" font-weight="700" font-size="11" text-anchor="middle">Pay</text>
+</svg>

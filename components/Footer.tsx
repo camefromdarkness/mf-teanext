@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 export default function Footer() {
@@ -34,7 +35,38 @@ export default function Footer() {
 
       <div className="footer-bottom">
         <p>© 2026 MF-TEA</p>
-        <div className="payment-badge" aria-label="Ozon Pay">ozon pay</div>
+        <div className="payment-badges">
+          <Image
+            className="payment-badge payment-badge--ozon"
+            src="/ozon-pay.svg"
+            alt="Ozon Pay"
+            width={96}
+            height={32}
+          />
+          <a
+            className="payment-badge payment-badge--sbp"
+            href="https://sbp.nspk.ru/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Оплата через СБП"
+          >
+            <Image
+              className="payment-badge-icon"
+              src="/sbp.svg"
+              alt=""
+              width={20}
+              height={20}
+            />
+            <span>СБП</span>
+          </a>
+          <Image
+            className="payment-badge payment-badge--mir"
+            src="/mir.svg"
+            alt="Платёжная система Мир"
+            width={68}
+            height={20}
+          />
+        </div>
       </div>
     </footer>
   );
