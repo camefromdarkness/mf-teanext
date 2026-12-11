@@ -22,9 +22,11 @@ export default function VkOrderActions({ message }: { message: string }) {
         Скопировать текст заказа
       </button>
       <a href={VK_CUSTOMER_URL} target="_blank" rel="noreferrer">
-        Открыть страницу заказчика во VK
+        Открыть диалог во VK
       </a>
-      <p role="status">{copyStatus || "После копирования вставьте текст в сообщение VK."}</p>
+      <p role="status">
+        {copyStatus || "Вставьте скопированный текст в диалог и отправьте его."}
+      </p>
       <details>
         <summary>Показать текст заказа</summary>
         <textarea readOnly value={message} aria-label="Текст заказа для сообщения VK" />

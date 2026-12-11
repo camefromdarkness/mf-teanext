@@ -327,14 +327,20 @@ export default function CartModal({
         items: orderItems,
       });
       checkoutKey.current = null;
-      setCheckoutState({
-        message: `Заказ WEB-${result.orderId.slice(-8).toUpperCase()} на ${formatPrice(result.total)} ₽ создан. Скопируйте его текст и отправьте заказчику во VK.`,
-        href: VK_CUSTOMER_URL,
-        linkLabel: "Открыть страницу заказчика во VK",
-        success: true,
-        orderMessage,
-      });
       onOrderCreated();
+      try {
+        await navigator.clipboard.writeText(orderMessage);
+      } catch (error) {
+        console.error("Не удалось скопировать состав заказа.", error);
+        setCheckoutState({
+          message: `Заказ WEB-${result.orderId.slice(-8).toUpperCase()} создан, но текст не удалось скопировать автоматически. Скопируйте его и откройте диалог VK по кнопке ниже.`,
+          success: true,
+          orderMessage,
+        });
+        return;
+      }
+
+      window.location.assign(VK_CUSTOMER_URL);
     } catch (error) {
       console.error("Не удалось оформить заказ.", error);
       setCheckoutState({

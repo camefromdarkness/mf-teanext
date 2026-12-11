@@ -194,8 +194,8 @@ async function AccountContent() {
                         ) : (
                           <>
                             <p className="account-order-note">
-                              Скопируйте текст заказа и отправьте его заказчику
-                              во VK для подтверждения.
+                              Скопируйте текст заказа и отправьте его в диалог
+                              магазина во VK для подтверждения.
                             </p>
                             <p className="account-order-note">
                               Если заказ не подтвердят и его статус в МойСклад останется «Новый», он автоматически отменится через {getMoyskladOrderAutoCancelHours()} ч.

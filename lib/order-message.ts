@@ -1,4 +1,4 @@
-export const VK_CUSTOMER_URL = "https://vk.ru/moonflower113";
+export const VK_CUSTOMER_URL = "https://vk.ru/im/convo/394826039?tab=all";
 
 type OrderMessage = {
   id: string;
