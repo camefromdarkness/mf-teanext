@@ -38,34 +38,29 @@ export default function Footer() {
         <div className="payment-badges">
           <Image
             className="payment-badge payment-badge--ozon"
-            src="/ozon-pay.svg"
-            alt="Ozon Pay"
-            width={96}
-            height={32}
-          />
-          <a
-            className="payment-badge payment-badge--sbp"
-            href="https://sbp.nspk.ru/"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Оплата через СБП"
-          >
-            <Image
-              className="payment-badge-icon"
-              src="/sbp.svg"
-              alt=""
-              width={20}
-              height={20}
-            />
-            <span>СБП</span>
-          </a>
-          <Image
-            className="payment-badge payment-badge--mir"
-            src="/mir.svg"
-            alt="Платёжная система Мир"
-            width={68}
+            src="/ozon-bank-logo.svg"
+            alt="Ozon Банк"
+            width={130}
             height={20}
           />
+          <div className="payment-badge-frame payment-badge-frame--sbp">
+            <Image
+              className="payment-badge payment-badge--sbp"
+              src="/sbp-logo.svg"
+              alt="Система быстрых платежей"
+              width={108}
+              height={43}
+            />
+          </div>
+          <div className="payment-badge-frame payment-badge-frame--mir">
+            <Image
+              className="payment-badge payment-badge--mir"
+              src="/mir-logo.svg"
+              alt="Платёжная система «Мир»"
+              width={90}
+              height={14}
+            />
+          </div>
         </div>
       </div>
     </footer>

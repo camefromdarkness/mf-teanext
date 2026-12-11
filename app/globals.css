@@ -1616,45 +1616,35 @@
         align-items: center;
         justify-content: flex-end;
         flex-wrap: wrap;
-        gap: 10px;
+        gap: 12px;
     }
 
     .payment-badge--ozon {
-        width: 96px;
-        height: 32px;
+        width: 130px;
+        height: 20px;
+    }
+
+    .payment-badge-frame {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px 9px;
+        border-radius: 6px;
+        background: #fff;
     }
 
     .payment-badge--sbp {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        min-height: 34px;
-        padding: 6px 12px;
-        border: 1px solid #e5e7eb;
-        border-radius: 8px;
-        background: #fff;
-        color: #111827;
-        font-family: system-ui, -apple-system, sans-serif;
-        font-size: 13px;
-        font-weight: 500;
-        line-height: 1;
-        text-decoration: none;
+        width: 108px;
+        height: 43px;
     }
 
-    .payment-badge--sbp:hover {
-        color: #111827;
-        border-color: #cbd5e1;
-    }
-
-    .payment-badge-icon {
-        display: block;
-        width: 20px;
-        height: 20px;
+    .payment-badge-frame--mir {
+        padding: 10px 12px;
     }
 
     .payment-badge--mir {
-        width: 68px;
-        height: 20px;
+        width: 90px;
+        height: 14px;
     }
 
     @media (max-width: 900px) {
@@ -2166,9 +2156,10 @@
 
     .legal-document {
         padding: clamp(24px, 5vw, 48px);
-        border: 1px solid #242424;
+        border: 1px solid #343027;
         border-radius: 10px;
-        background: #080808;
+        background: linear-gradient(180deg, #0b0b0a 0%, #080808 100%);
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.18);
     }
 
     .legal-back-link,
@@ -2200,8 +2191,15 @@
     }
 
     .legal-updated {
-        color: #888;
+        display: inline-flex;
+        margin: 10px 0 0;
+        padding: 8px 12px;
+        border-left: 2px solid #d6bd7f;
+        border-radius: 0 4px 4px 0;
+        background: #11100e;
+        color: #aaa;
         font-size: 0.85rem;
+        letter-spacing: 0.01em;
     }
 
     .legal-draft-notice {
@@ -2215,11 +2213,13 @@
     }
 
     .legal-document section {
-        margin-top: 28px;
+        margin-top: 26px;
     }
 
     .legal-document h2 {
-        margin-bottom: 10px;
+        margin-bottom: 12px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid rgba(214, 189, 127, 0.16);
         color: #eee;
         font-size: 1.15rem;
         font-weight: 500;
