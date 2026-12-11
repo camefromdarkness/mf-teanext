@@ -102,7 +102,6 @@ class StockChangedError extends MoyskladError {
 class CheckoutBusyError extends Error {}
 
 const MAX_PENDING_ORDERS_PER_USER = 3;
-const MAX_PRECHECK_SNAPSHOT_AGE_MS = 5 * 60_000;
 
 function orderResponse(order: {
   id: string;
@@ -423,36 +422,6 @@ export async function POST(request: Request) {
           });
           if (pendingCount >= MAX_PENDING_ORDERS_PER_USER) {
             throw new PendingOrderLimitError();
-          }
-          const storeId = process.env.MOYSKLAD_STORE_ID?.trim();
-          if (storeId) {
-            const recentSnapshots = await tx.moyskladStockSnapshot.findMany({
-              where: {
-                storeId,
-                assortmentId: { in: preparedItems.map((item) => item.moyskladAssortmentId) },
-                fetchedAt: { gte: new Date(Date.now() - MAX_PRECHECK_SNAPSHOT_AGE_MS) },
-              },
-              select: { assortmentId: true, availableStock: true },
-            });
-            const stockByAssortmentId = new Map(
-              recentSnapshots.map((snapshot) => [snapshot.assortmentId, snapshot.availableStock]),
-            );
-            const requiredByAssortment = new Map<string, number>();
-            for (const item of preparedItems) {
-              requiredByAssortment.set(
-                item.moyskladAssortmentId,
-                (requiredByAssortment.get(item.moyskladAssortmentId) ?? 0) +
-                  item.moyskladQuantity,
-              );
-            }
-            for (const [assortmentId, required] of requiredByAssortment) {
-              const available = stockByAssortmentId.get(assortmentId);
-              if (available !== undefined && required > available + 1e-8) {
-                throw new StockChangedError(
-                  "По последним данным склада этого количества нет. Обновите каталог и проверьте корзину.",
-                );
-              }
-            }
           }
           return tx.order.create({
             data: {

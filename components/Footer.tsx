@@ -36,14 +36,16 @@ export default function Footer() {
       <div className="footer-bottom">
         <p>© 2026 MF-TEA</p>
         <div className="payment-badges">
-          <Image
-            className="payment-badge payment-badge--ozon"
-            src="/ozon-bank-logo.svg"
-            alt="Ozon Банк"
-            width={130}
-            height={20}
-          />
-          <div className="payment-badge-frame payment-badge-frame--sbp">
+          <div className="payment-badge-frame">
+            <Image
+              className="payment-badge payment-badge--ozon"
+              src="/ozon-bank-logo.svg"
+              alt="Ozon Банк"
+              width={130}
+              height={20}
+            />
+          </div>
+          <div className="payment-badge-frame">
             <Image
               className="payment-badge payment-badge--sbp"
               src="/sbp-logo.svg"
@@ -52,7 +54,7 @@ export default function Footer() {
               height={43}
             />
           </div>
-          <div className="payment-badge-frame payment-badge-frame--mir">
+          <div className="payment-badge-frame">
             <Image
               className="payment-badge payment-badge--mir"
               src="/mir-logo.svg"

@@ -186,15 +186,23 @@ export default function TeaStore({
           typeof payload !== "object" || payload === null ||
           !("stocks" in payload) || !Array.isArray(payload.stocks)
         ) return;
-        const stockByTeaId = new Map<number, number | null>();
+        const stockByTeaId = new Map<
+          number,
+          { availableStock: number | null; looseStock: number | null }
+        >();
         for (const entry of payload.stocks) {
           if (
             typeof entry === "object" && entry !== null &&
             "id" in entry && typeof entry.id === "number" &&
             "availableStock" in entry &&
-            (typeof entry.availableStock === "number" || entry.availableStock === null)
+            (typeof entry.availableStock === "number" || entry.availableStock === null) &&
+            "looseStock" in entry &&
+            (typeof entry.looseStock === "number" || entry.looseStock === null)
           ) {
-            stockByTeaId.set(entry.id, entry.availableStock);
+            stockByTeaId.set(entry.id, {
+              availableStock: entry.availableStock,
+              looseStock: entry.looseStock,
+            });
           }
         }
         if (!active) return;
@@ -202,7 +210,7 @@ export default function TeaStore({
           stockByTeaId.has(tea.id)
             ? {
                 ...tea,
-                availableStock: stockByTeaId.get(tea.id) ?? null,
+                ...stockByTeaId.get(tea.id),
               }
             : tea,
         ));
