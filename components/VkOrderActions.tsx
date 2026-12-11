@@ -6,30 +6,38 @@ import { VK_CUSTOMER_URL } from "@/lib/order-message";
 export default function VkOrderActions({ message }: { message: string }) {
   const [copyStatus, setCopyStatus] = useState("");
 
-  async function copyMessage() {
+  async function copyAndOpen() {
     try {
       await navigator.clipboard.writeText(message);
-      setCopyStatus("Текст заказа скопирован. Вставьте его в сообщении VK.");
+      window.location.assign(VK_CUSTOMER_URL);
     } catch (error) {
-      console.error("Не удалось скопировать текст заказа.", error);
-      setCopyStatus("Не удалось скопировать автоматически. Выделите текст ниже.");
+      console.error("Не удалось скопировать текст заказа и открыть VK.", error);
+      setCopyStatus(
+        "Не удалось скопировать автоматически. Выделите текст ниже, скопируйте его и откройте диалог VK.",
+      );
     }
   }
 
   return (
     <div className="vk-order-actions">
-      <button type="button" onClick={() => void copyMessage()}>
-        Скопировать текст заказа
+      <button type="button" onClick={() => void copyAndOpen()}>
+        Скопировать заказ и открыть диалог VK
       </button>
       <a href={VK_CUSTOMER_URL} target="_blank" rel="noreferrer">
-        Открыть диалог во VK
+        Открыть диалог отдельно
       </a>
       <p role="status">
-        {copyStatus || "Вставьте скопированный текст в диалог и отправьте его."}
+        {copyStatus ||
+          "В диалоге вставьте скопированный текст и нажмите «Отправить»."}
       </p>
       <details>
         <summary>Показать текст заказа</summary>
-        <textarea readOnly value={message} aria-label="Текст заказа для сообщения VK" />
+        <textarea
+          readOnly
+          value={message}
+          aria-label="Текст заказа для сообщения VK"
+          onFocus={(event) => event.currentTarget.select()}
+        />
       </details>
     </div>
   );

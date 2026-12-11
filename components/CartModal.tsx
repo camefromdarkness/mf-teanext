@@ -24,7 +24,7 @@ import {
   PERSONAL_DATA_CONSENT_VERSION,
 } from "@/lib/legal-consent";
 import { normalizeRussianPhone } from "@/lib/phone";
-import { buildOrderMessage, VK_CUSTOMER_URL } from "@/lib/order-message";
+import { buildOrderMessage } from "@/lib/order-message";
 import VkOrderActions from "@/components/VkOrderActions";
 
 type CartModalProps = {
@@ -327,20 +327,12 @@ export default function CartModal({
         items: orderItems,
       });
       checkoutKey.current = null;
+      setCheckoutState({
+        message: `Заказ WEB-${result.orderId.slice(-8).toUpperCase()} создан. Нажмите кнопку ниже, чтобы скопировать состав и открыть диалог VK. В диалоге вставьте текст и отправьте его.`,
+        success: true,
+        orderMessage,
+      });
       onOrderCreated();
-      try {
-        await navigator.clipboard.writeText(orderMessage);
-      } catch (error) {
-        console.error("Не удалось скопировать состав заказа.", error);
-        setCheckoutState({
-          message: `Заказ WEB-${result.orderId.slice(-8).toUpperCase()} создан, но текст не удалось скопировать автоматически. Скопируйте его и откройте диалог VK по кнопке ниже.`,
-          success: true,
-          orderMessage,
-        });
-        return;
-      }
-
-      window.location.assign(VK_CUSTOMER_URL);
     } catch (error) {
       console.error("Не удалось оформить заказ.", error);
       setCheckoutState({
