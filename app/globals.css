@@ -1665,7 +1665,34 @@
 
         .footer-bottom {
             margin-top: 26px;
-            align-items: center;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 14px;
+        }
+
+        .footer-bottom p {
+            text-align: center;
+        }
+
+        .payment-badges {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .payment-badge-frame {
+            width: auto;
+            height: 42px;
+            padding: 6px;
+            border-radius: 5px;
+        }
+
+        .payment-badge--ozon,
+        .payment-badge--sbp,
+        .payment-badge--mir {
+            width: 100%;
+            height: 24px;
         }
     }
 
