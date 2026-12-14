@@ -2847,6 +2847,19 @@
     }
 
     .cart-stock-warning { color: #ffb5a6; font-size: 0.9rem; }
+    .cart-delivery-message {
+        margin: 0 0 16px;
+        color: #aaa;
+        font-size: 0.9rem;
+        line-height: 1.45;
+    }
+    .cart-delivery-message strong {
+        color: #d6bd7f;
+        font-weight: 600;
+    }
+    .cart-delivery-message.free {
+        color: #b9d4af;
+    }
     .cart-profile-fields,
     .cart-profile-message {
         display: grid;

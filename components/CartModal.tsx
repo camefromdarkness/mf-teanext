@@ -45,6 +45,8 @@ type CheckoutProfile = {
   personalDataConsentVersion: string | null;
 };
 
+const FREE_SHIPPING_THRESHOLD = 5000;
+
 function pluralize(count: number) {
   const mod10 = count % 10;
   const mod100 = count % 100;
@@ -101,6 +103,11 @@ export default function CartModal({
       sum + originalPrice(line.tea, line.weightGrams) * line.quantity,
     0,
   );
+  const remainingForFreeShipping = Math.max(
+    0,
+    FREE_SHIPPING_THRESHOLD - total,
+  );
+  const hasFreeShipping = total >= FREE_SHIPPING_THRESHOLD;
   const hasDiscount = lines.some(
     (line) =>
       line.tea.discountPercent > 0 &&
@@ -599,7 +606,15 @@ export default function CartModal({
             </p>
           )}
           {!checkoutState?.success && (
-            <p className="cart-stock-warning" role="note">
+            <p className={`cart-delivery-message${hasFreeShipping ? " free" : ""}`} role="status">
+              {itemCount === 0
+                ? "Доставка через Ozon бесплатно от 5 000 ₽."
+                : hasFreeShipping
+                  ? "Доставка через Ozon: бесплатно."
+                  : <>
+                      До бесплатной доставки через Ozon осталось{" "}
+                      <strong>{formatPrice(remainingForFreeShipping)} ₽</strong>.
+                    </>}
             </p>
           )}
           {!checkoutState?.success && (
