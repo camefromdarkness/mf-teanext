@@ -234,7 +234,6 @@ export default function CartModal({
         success: true,
       });
       onOrderCreated();
-      onOrderCreated();
     } catch (error) {
       console.error("Не удалось оформить заказ.", error);
       setCheckoutState({
