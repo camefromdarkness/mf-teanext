@@ -394,6 +394,11 @@ export async function POST(request: Request) {
       orderId: localOrderId,
       totalRubles: order.total,
       phoneNumber: order.phoneNumber,
+      items: order.items.map((item) => ({
+        name: `${item.teaName} (${item.teaUnit})`,
+        quantity: item.quantity,
+        unitPriceRubles: item.unitPrice,
+      })),
       successUrl: new URL(`/payment/return?orderId=${encodeURIComponent(localOrderId)}&result=success`, siteUrl).toString(),
       failUrl: new URL(`/payment/return?orderId=${encodeURIComponent(localOrderId)}&result=fail`, siteUrl).toString(),
       notificationUrl: new URL("/api/payments/ozon/notify", siteUrl).toString(),

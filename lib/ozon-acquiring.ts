@@ -84,6 +84,7 @@ export async function createOzonCheckoutOrder(input: {
   orderId: string;
   totalRubles: number;
   phoneNumber: string;
+  items: { name: string; quantity: number; unitPriceRubles: number }[];
   successUrl: string;
   failUrl: string;
   notificationUrl: string;
@@ -111,6 +112,12 @@ export async function createOzonCheckoutOrder(input: {
       amount: { currencyCode: "643", value: amountValue },
       extId,
       mode: "MODE_SHORTENED",
+      items: input.items.map((item) => ({
+        name: item.name,
+        quantity: item.quantity,
+        price: { currencyCode: "643", value: String(item.unitPriceRubles * 100) },
+        vat: "VAT_0",
+      })),
       paymentAlgorithm: PAYMENT_ALGORITHM,
       fiscalizationPhone: input.phoneNumber,
       successUrl: input.successUrl,
