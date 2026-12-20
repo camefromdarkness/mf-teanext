@@ -12,6 +12,7 @@ import { normalizeRussianPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
 import { getSiteUrl } from "@/lib/site-url";
 import { createOzonCheckoutOrder, ozonAcquiringIsConfigured } from "@/lib/ozon-acquiring";
+import { createPaymentStatusToken } from "@/lib/payment-status-token";
 
 type CartItemInput = {
   id: number;
@@ -390,6 +391,7 @@ export async function POST(request: Request) {
 
     const siteUrl = getSiteUrl();
     const localOrderId = order.id;
+    const paymentStatusToken = createPaymentStatusToken(localOrderId);
     const payment = await createOzonCheckoutOrder({
       orderId: localOrderId,
       totalRubles: order.total,
@@ -399,8 +401,14 @@ export async function POST(request: Request) {
         quantity: item.quantity,
         unitPriceRubles: item.unitPrice,
       })),
-      successUrl: new URL(`/payment/return?orderId=${encodeURIComponent(localOrderId)}&result=success`, siteUrl).toString(),
-      failUrl: new URL(`/payment/return?orderId=${encodeURIComponent(localOrderId)}&result=fail`, siteUrl).toString(),
+      successUrl: new URL(
+        `/payment/return?orderId=${encodeURIComponent(localOrderId)}&result=success&token=${encodeURIComponent(paymentStatusToken)}`,
+        siteUrl,
+      ).toString(),
+      failUrl: new URL(
+        `/payment/return?orderId=${encodeURIComponent(localOrderId)}&result=fail&token=${encodeURIComponent(paymentStatusToken)}`,
+        siteUrl,
+      ).toString(),
       notificationUrl: new URL("/api/payments/ozon/notify", siteUrl).toString(),
     });
     if (order.ozonOrderId && order.ozonOrderId !== payment.id) {

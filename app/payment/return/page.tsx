@@ -5,6 +5,7 @@ import PaymentReturnStatus from "./PaymentReturnStatus";
 type PaymentSearchParams = Promise<{
   orderId?: string;
   result?: string;
+  token?: string;
 }>;
 
 async function PaymentReturnContent({
@@ -15,7 +16,11 @@ async function PaymentReturnContent({
   const params = await searchParams;
   const orderId = params.orderId ?? "";
   return orderId ? (
-    <PaymentReturnStatus orderId={orderId} result={params.result ?? ""} />
+    <PaymentReturnStatus
+      orderId={orderId}
+      result={params.result ?? ""}
+      token={params.token ?? ""}
+    />
   ) : (
     <p>Не удалось определить заказ.</p>
   );
