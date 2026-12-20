@@ -122,11 +122,11 @@ export default function CartModal({
   }, [cart]);
 
   useEffect(() => {
-    const telegramUrl = checkoutState?.success ? checkoutState.href : undefined;
-    if (!telegramUrl) return;
+    const paymentUrl = checkoutState?.success ? checkoutState.href : undefined;
+    if (!paymentUrl) return;
 
     const redirectTimer = window.setTimeout(() => {
-      window.location.assign(telegramUrl);
+      window.location.assign(paymentUrl);
     }, 1800);
 
     return () => window.clearTimeout(redirectTimer);
@@ -218,46 +218,22 @@ export default function CartModal({
         typeof result.phoneNumber !== "string" ||
         !("total" in result) ||
         typeof result.total !== "number" ||
+        !("paymentUrl" in result) ||
+        typeof result.paymentUrl !== "string" ||
         !("items" in result) ||
         !Array.isArray(result.items)
       ) {
         throw new Error("Сервер вернул некорректные данные заказа.");
       }
 
-      const message = [
-        `Здравствуйте! Хочу подтвердить заказ №${result.orderId.slice(-8).toUpperCase()}.`,
-        `Имя: ${result.name ?? "не указано"}`,
-        `Телефон: ${result.phoneNumber}`,
-        "",
-        ...result.items.map((item, index) => {
-          if (
-            typeof item !== "object" ||
-            item === null ||
-            !("name" in item) ||
-            typeof item.name !== "string" ||
-            !("quantity" in item) ||
-            typeof item.quantity !== "number" ||
-            !("unitPrice" in item) ||
-            typeof item.unitPrice !== "number" ||
-            !("unit" in item) ||
-            typeof item.unit !== "string"
-          ) {
-            throw new Error("Сервер вернул некорректный состав заказа.");
-          }
-          const itemTotal = item.unitPrice * item.quantity;
-          return `${index + 1}. ${item.name} — ${item.quantity} шт. × ${formatPrice(item.unitPrice)} ₽ ${item.unit} = ${formatPrice(itemTotal)} ₽`;
-        }),
-        "",
-        `Итого: ${formatPrice(result.total)} ₽`,
-      ].join("\n");
-      const telegramUrl = `https://t.me/mf_administration?text=${encodeURIComponent(message)}`;
       checkoutKey.current = null;
       setCheckoutState({
-        message: `Заказ WEB-${result.orderId.slice(-8).toUpperCase()} на ${formatPrice(result.total)} ₽ создан в МойСклад. Через пару секунд откроется Telegram для подтверждения заказа.`,
-        href: telegramUrl,
-        linkLabel: "Перейти в Telegram и отправить заказ",
+        message: `Заказ WEB-${result.orderId.slice(-8).toUpperCase()} на ${formatPrice(result.total)} ₽ создан. Переходим к оплате через Ozon Pay.`,
+        href: result.paymentUrl,
+        linkLabel: "Перейти к оплате",
         success: true,
       });
+      onOrderCreated();
       onOrderCreated();
     } catch (error) {
       console.error("Не удалось оформить заказ.", error);

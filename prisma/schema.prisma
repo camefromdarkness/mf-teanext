@@ -116,6 +116,7 @@ model Order {
   id                            String      @id @default(cuid())
   checkoutKey                   String?     @unique
   moyskladOrderId               String?     @unique
+  ozonOrderId                   String?     @unique
   moyskladSyncRequired          Boolean     @default(false)
   userId                        String?
   contactName                   String?

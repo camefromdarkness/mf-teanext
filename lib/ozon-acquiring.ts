@@ -1,0 +1,121 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+
+const API_URL = "https://payapi.ozon.ru";
+const PAYMENT_ALGORITHM = "PAY_ALGO_SMS";
+
+type OzonOrderResponse = {
+  order?: { id?: unknown; payLink?: unknown };
+};
+
+type OzonNotification = {
+  accessKey?: unknown;
+  orderID?: unknown;
+  extOrderID?: unknown;
+  transactionID?: unknown;
+  transactionUID?: unknown;
+  extTransactionID?: unknown;
+  amount?: unknown;
+  currencyCode?: unknown;
+  status?: unknown;
+  operationType?: unknown;
+  requestSign?: unknown;
+};
+
+function config() {
+  const accessKey = process.env.OZON_ACQUIRING_ACCESS_KEY?.trim();
+  const secretKey = process.env.OZON_ACQUIRING_SECRET_KEY?.trim();
+  const notificationSecretKey = process.env.OZON_ACQUIRING_NOTIFICATION_SECRET?.trim();
+  if (!accessKey || !secretKey || !notificationSecretKey) return null;
+  return { accessKey, secretKey, notificationSecretKey };
+}
+
+function sha256(value: string) {
+  return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+export function ozonAcquiringIsConfigured() {
+  return config() !== null;
+}
+
+export async function createOzonCheckoutOrder(input: {
+  orderId: string;
+  totalRubles: number;
+  phoneNumber: string;
+  successUrl: string;
+  failUrl: string;
+  notificationUrl: string;
+}) {
+  const credentials = config();
+  if (!credentials) throw new Error("Ozon Acquiring не настроен.");
+  const extId = `mf-web-${input.orderId}`;
+  const amountValue = String(input.totalRubles * 100);
+  const fingerprint = [
+    credentials.accessKey,
+    "", // expiresAt
+    extId,
+    "", // fiscalizationType: use the store setting
+    PAYMENT_ALGORITHM,
+    "643",
+    amountValue,
+    credentials.secretKey,
+  ].join("");
+  const response = await fetch(`${API_URL}/v1/createOrder`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({
+      accessKey: credentials.accessKey,
+      amount: { currencyCode: "643", value: amountValue },
+      extId,
+      mode: "MODE_SHORTENED",
+      paymentAlgorithm: PAYMENT_ALGORITHM,
+      fiscalizationPhone: input.phoneNumber,
+      successUrl: input.successUrl,
+      failUrl: input.failUrl,
+      notificationUrl: input.notificationUrl,
+      requestSign: sha256(fingerprint),
+    }),
+  });
+  const result = await response.json().catch(() => null) as OzonOrderResponse | null;
+  if (!response.ok || typeof result?.order?.id !== "string" || typeof result.order.payLink !== "string") {
+    throw new Error(`Ozon Acquiring не создал платёж (HTTP ${response.status}).`);
+  }
+  if (!result.order.payLink.startsWith("https://")) {
+    throw new Error("Ozon Acquiring вернул некорректную ссылку на оплату.");
+  }
+  return { id: result.order.id, payLink: result.order.payLink };
+}
+
+export function verifyOzonNotification(value: unknown) {
+  const credentials = config();
+  if (!credentials || typeof value !== "object" || value === null) return null;
+  const notification = value as OzonNotification;
+  if (
+    notification.accessKey !== credentials.accessKey ||
+    typeof notification.requestSign !== "string" ||
+    typeof notification.orderID !== "string" ||
+    typeof notification.extOrderID !== "string" ||
+    !Number.isSafeInteger(notification.amount) ||
+    typeof notification.currencyCode !== "string" ||
+    typeof notification.status !== "string" ||
+    notification.operationType !== "Payment"
+  ) return null;
+
+  const transactionId = notification.transactionID ?? notification.transactionUID ?? "";
+  const externalId = notification.orderID
+    ? notification.extOrderID
+    : String(notification.extTransactionID ?? "");
+  const fingerprint = [
+    credentials.accessKey,
+    notification.orderID,
+    transactionId,
+    externalId,
+    notification.amount,
+    notification.currencyCode,
+    credentials.notificationSecretKey,
+  ].join("|");
+  const expected = Buffer.from(sha256(fingerprint), "hex");
+  const received = Buffer.from(notification.requestSign, "hex");
+  if (received.length !== expected.length || !timingSafeEqual(received, expected)) return null;
+  return notification;
+}

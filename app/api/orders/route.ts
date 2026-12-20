@@ -10,6 +10,8 @@ import {
 } from "@/lib/moysklad";
 import { normalizeRussianPhone } from "@/lib/phone";
 import { prisma } from "@/lib/prisma";
+import { getSiteUrl } from "@/lib/site-url";
+import { createOzonCheckoutOrder, ozonAcquiringIsConfigured } from "@/lib/ozon-acquiring";
 
 type CartItemInput = {
   id: number;
@@ -159,6 +161,12 @@ export async function POST(request: Request) {
           "Интеграция с МойСклад не настроена. Обратитесь к администратору магазина.",
         code: "MOYSKLAD_NOT_CONFIGURED",
       },
+      { status: 503 },
+    );
+  }
+  if (!ozonAcquiringIsConfigured()) {
+    return NextResponse.json(
+      { error: "Оплата временно недоступна. Обратитесь к администратору магазина.", code: "PAYMENT_NOT_CONFIGURED" },
       { status: 503 },
     );
   }
@@ -380,7 +388,27 @@ export async function POST(request: Request) {
       return tx.order.update({ where: { id: currentOrder.id }, data: { moyskladOrderId: moyskladOrder.id }, include: { items: true } });
     }, { maxWait: 10_000, timeout: 90_000 });
 
-    return NextResponse.json(orderResponse(order));
+    const siteUrl = getSiteUrl();
+    const localOrderId = order.id;
+    const payment = await createOzonCheckoutOrder({
+      orderId: localOrderId,
+      totalRubles: order.total,
+      phoneNumber: order.phoneNumber,
+      successUrl: new URL(`/payment/return?orderId=${encodeURIComponent(localOrderId)}&result=success`, siteUrl).toString(),
+      failUrl: new URL(`/payment/return?orderId=${encodeURIComponent(localOrderId)}&result=fail`, siteUrl).toString(),
+      notificationUrl: new URL("/api/payments/ozon/notify", siteUrl).toString(),
+    });
+    if (order.ozonOrderId && order.ozonOrderId !== payment.id) {
+      throw new Error("Идентификатор платежа Ozon не совпал с сохранённым заказом.");
+    }
+    if (!order.ozonOrderId) {
+      order = await prisma.order.update({
+        where: { id: localOrderId },
+        data: { ozonOrderId: payment.id },
+        include: { items: true },
+      });
+    }
+    return NextResponse.json({ ...orderResponse(order), paymentUrl: payment.payLink });
   } catch (error) {
     if (error instanceof CheckoutBusyError) {
       return NextResponse.json(
@@ -420,17 +448,25 @@ export async function POST(request: Request) {
       }
     }
     if (!(error instanceof MoyskladError && error.suppressed)) {
-      console.error("Не удалось записать заказ в МойСклад.", error);
+      console.error(
+        error instanceof Error && error.message.startsWith("Ozon Acquiring")
+          ? "Не удалось создать платёж Ozon Pay."
+          : "Не удалось записать заказ в МойСклад.",
+        error,
+      );
     }
     const isMoyskladFailure = error instanceof MoyskladError;
     return NextResponse.json(
       {
         error: isMoyskladFailure
           ? error.message
-          : "Не удалось оформить заказ. Проверьте соединение и попробуйте ещё раз.",
+          : error instanceof Error && error.message.startsWith("Ozon Acquiring")
+            ? "Не удалось создать ссылку на оплату. Попробуйте ещё раз."
+            : "Не удалось оформить заказ. Проверьте соединение и попробуйте ещё раз.",
         code: error instanceof StockChangedError
           ? "STOCK_CHANGED"
-          : isMoyskladFailure ? "MOYSKLAD_SYNC_FAILED" : "ORDER_FAILED",
+          : isMoyskladFailure ? "MOYSKLAD_SYNC_FAILED"
+            : error instanceof Error && error.message.startsWith("Ozon Acquiring") ? "PAYMENT_CREATE_FAILED" : "ORDER_FAILED",
       },
       {
         status: isMoyskladFailure && (error.status === 409 || error.status === 503)
