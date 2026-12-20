@@ -8,6 +8,7 @@ type OzonOrderResponse = {
   code?: unknown;
   details?: unknown;
   message?: unknown;
+  requestId?: unknown;
 };
 
 type OzonNotification = {
@@ -129,9 +130,20 @@ export async function createOzonCheckoutOrder(input: {
         ? `: ${result.message.slice(0, 240)}`
         : "";
     const errorDetails = summarizeOzonErrorDetails(result?.details);
+    const rawDetails = errorDetails
+      ? null
+      : result
+        ? JSON.stringify(result).slice(0, 600)
+        : null;
     const errorDetailsMessage = errorDetails ? `; details: ${errorDetails}` : "";
+    const rawDetailsMessage = rawDetails ? `; rawResponse: ${rawDetails}` : "";
+    const requestId =
+      typeof result?.requestId === "string"
+        ? result.requestId
+        : response.headers.get("x-request-id");
+    const requestIdMessage = requestId ? `; requestId: ${requestId}` : "";
     throw new Error(
-      `Ozon Acquiring не создал платёж (HTTP ${response.status}${errorCode})${errorMessage}${errorDetailsMessage}.`,
+      `Ozon Acquiring не создал платёж (HTTP ${response.status}${errorCode})${errorMessage}${errorDetailsMessage}${rawDetailsMessage}${requestIdMessage}.`,
     );
   }
   if (typeof result?.order?.id !== "string" || typeof result.order.payLink !== "string") {
