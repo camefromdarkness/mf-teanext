@@ -5,6 +5,8 @@ const PAYMENT_ALGORITHM = "PAY_ALGO_SMS";
 
 type OzonOrderResponse = {
   order?: { id?: unknown; payLink?: unknown };
+  code?: unknown;
+  message?: unknown;
 };
 
 type OzonNotification = {
@@ -86,7 +88,20 @@ export async function createOzonCheckoutOrder(input: {
     }),
   });
   const result = await response.json().catch(() => null) as OzonOrderResponse | null;
-  if (!response.ok || typeof result?.order?.id !== "string" || typeof result.order.payLink !== "string") {
+  if (!response.ok) {
+    const errorCode =
+      typeof result?.code === "string" || typeof result?.code === "number"
+        ? `, code ${result.code}`
+        : "";
+    const errorMessage =
+      typeof result?.message === "string"
+        ? `: ${result.message.slice(0, 240)}`
+        : "";
+    throw new Error(
+      `Ozon Acquiring не создал платёж (HTTP ${response.status}${errorCode})${errorMessage}.`,
+    );
+  }
+  if (typeof result?.order?.id !== "string" || typeof result.order.payLink !== "string") {
     throw new Error(`Ozon Acquiring не создал платёж (HTTP ${response.status}).`);
   }
   if (!result.order.payLink.startsWith("https://")) {
