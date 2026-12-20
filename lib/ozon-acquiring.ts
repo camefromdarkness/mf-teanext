@@ -21,6 +21,15 @@ type OzonNotification = {
   requestSign?: unknown;
 };
 
+type VerifiedOzonNotification = OzonNotification & {
+  orderID: string;
+  extOrderID: string;
+  amount: number;
+  currencyCode: string;
+  status: string;
+  operationType: "Payment";
+};
+
 function config() {
   const accessKey = process.env.OZON_ACQUIRING_ACCESS_KEY?.trim();
   const secretKey = process.env.OZON_ACQUIRING_SECRET_KEY?.trim();
@@ -86,7 +95,7 @@ export async function createOzonCheckoutOrder(input: {
   return { id: result.order.id, payLink: result.order.payLink };
 }
 
-export function verifyOzonNotification(value: unknown) {
+export function verifyOzonNotification(value: unknown): VerifiedOzonNotification | null {
   const credentials = config();
   if (!credentials || typeof value !== "object" || value === null) return null;
   const notification = value as OzonNotification;
@@ -117,5 +126,5 @@ export function verifyOzonNotification(value: unknown) {
   const expected = Buffer.from(sha256(fingerprint), "hex");
   const received = Buffer.from(notification.requestSign, "hex");
   if (received.length !== expected.length || !timingSafeEqual(received, expected)) return null;
-  return notification;
+  return notification as VerifiedOzonNotification;
 }
