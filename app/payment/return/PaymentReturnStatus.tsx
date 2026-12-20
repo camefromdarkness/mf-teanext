@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import styles from "./payment-return.module.css";
 
 type PaymentState = "checking" | "paid" | "rejected" | "pending";
@@ -103,8 +104,8 @@ export default function PaymentReturnStatus({
   return (
     <section className={styles.card} aria-live="polite" aria-atomic="true">
       <div className={styles.cardTop}>
-        <span className={styles.brandMark}>MF</span>
-        <span className={styles.brandName}>MOON FLOWER <i>·</i> ЧАЙНЫЙ МАГАЗИН</span>
+        <Image src="/logo.png" alt="" className={styles.logo} width={120} height={120} priority />
+        <span className={styles.brandName}>MOON FLOWER</span>
       </div>
       <div className={styles.statusContent}>
         <StatusMark state={state} />

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import PaymentReturnStatus from "./PaymentReturnStatus";
 import styles from "./payment-return.module.css";
 
@@ -25,8 +26,8 @@ async function PaymentReturnContent({
   ) : (
     <section className={styles.card}>
       <div className={styles.cardTop}>
-        <span className={styles.brandMark}>MF</span>
-        <span className={styles.brandName}>MOON FLOWER <i>·</i> ЧАЙНЫЙ МАГАЗИН</span>
+        <Image src="/logo.png" alt="" className={styles.logo} width={120} height={120} priority />
+        <span className={styles.brandName}>MOON FLOWER</span>
       </div>
       <div className={styles.statusContent}>
         <p className={styles.eyebrow}>Не нашли заказ</p>
