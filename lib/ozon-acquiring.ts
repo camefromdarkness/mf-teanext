@@ -108,6 +108,7 @@ export async function createOzonCheckoutOrder(input: {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
     body: JSON.stringify({
       accessKey: credentials.accessKey,
       amount: { currencyCode: "643", value: amountValue },
@@ -171,6 +172,7 @@ export async function getOzonCheckoutOrderStatus(orderId: string, externalOrderI
     method: "POST",
     headers: { "Content-Type": "application/json" },
     cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
     body: JSON.stringify({
       accessKey: credentials.accessKey,
       id: orderId,
@@ -193,6 +195,7 @@ export async function cancelOzonCheckoutOrder(orderId: string) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
     body: JSON.stringify({
       accessKey: credentials.accessKey,
       id: orderId,

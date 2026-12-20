@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { lockMoyskladOrderMutation } from "@/lib/moysklad-order-lock";
 import { getMoyskladOrderAutoCancelMs } from "@/lib/order-policy";
+import { syncOzonOrderMoyskladStatus } from "@/lib/ozon-order-status";
 import {
   getMoyskladAvailableStock,
   getMoyskladCustomerOrderStatus,
@@ -16,12 +17,13 @@ const ORDER_STATUS_REFRESH_MS = 60_000;
 const OLD_ORDER_STATUS_REFRESH_MS = 15 * 60_000;
 const AUTO_CANCEL_RETRY_MS = 15 * 60_000;
 const ORDER_STATES_REFRESH_MS = 5 * 60_000;
+const PAYMENT_STATUS_SYNC_MS = 10_000;
 const JOB_LEASE_MS = 90_000;
 const LOOP_INTERVAL_MS = 5_000;
 const MAX_ORDERS_PER_SYNC = 10;
 const CANCELLED_STATUS_NAMES = ["Отменен", "Отклонен", "Удален", "Возврат"];
 
-type SyncJobId = "stock" | "order-statuses" | "order-expiration" | "order-states";
+type SyncJobId = "stock" | "order-statuses" | "order-expiration" | "order-states" | "payment-statuses";
 type OrderState = Awaited<ReturnType<typeof getMoyskladCustomerOrderStates>>[number];
 
 const globalForSync = globalThis as typeof globalThis & {
@@ -309,6 +311,32 @@ async function autoCancelExpiredOrders() {
   if (firstFailure) throw firstFailure;
 }
 
+async function syncOzonPaymentStatuses() {
+  const orders = await prisma.order.findMany({
+    where: {
+      status: { in: ["PAID", "REJECTED"] },
+      moyskladOrderId: { not: null },
+      moyskladSyncRequired: true,
+    },
+    orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
+    take: MAX_ORDERS_PER_SYNC,
+    select: { id: true },
+  });
+
+  let firstFailure: unknown = null;
+  for (const order of orders) {
+    try {
+      await syncOzonOrderMoyskladStatus(order.id);
+    } catch (error) {
+      firstFailure ??= error;
+      if (!(error instanceof MoyskladError && error.suppressed)) {
+        console.error(`Не удалось синхронизировать оплату заказа ${order.id} с МойСклад.`, error);
+      }
+    }
+  }
+  if (firstFailure) throw firstFailure;
+}
+
 async function refreshOrderStates(): Promise<OrderState[]> {
   return getMoyskladCustomerOrderStates();
 }
@@ -345,6 +373,7 @@ export async function runMoyskladSyncCycle() {
     runJob("order-statuses", ORDER_STATUS_REFRESH_MS, refreshPendingOrderStatuses),
     runJob("order-expiration", ORDER_STATUS_REFRESH_MS, autoCancelExpiredOrders),
     runJob("order-states", ORDER_STATES_REFRESH_MS, refreshOrderStates),
+    runJob("payment-statuses", PAYMENT_STATUS_SYNC_MS, syncOzonPaymentStatuses),
   ]);
 }
 

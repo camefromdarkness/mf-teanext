@@ -386,7 +386,11 @@ export async function POST(request: Request) {
         validateAvailableStock(orderItems, stock);
         moyskladOrder = await createMoyskladCustomerOrder({ externalCode, localOrderId: currentOrder.id, contactName: currentOrder.contactName, phoneNumber: currentOrder.phoneNumber, items: orderItems });
       }
-      return tx.order.update({ where: { id: currentOrder.id }, data: { moyskladOrderId: moyskladOrder.id }, include: { items: true } });
+      return tx.order.update({
+        where: { id: currentOrder.id },
+        data: { moyskladOrderId: moyskladOrder.id, moyskladSyncRequired: false },
+        include: { items: true },
+      });
     }, { maxWait: 10_000, timeout: 90_000 });
 
     const siteUrl = getSiteUrl();

@@ -38,7 +38,7 @@ export default function PaymentReturnStatus({
     try {
       const response = await fetch(
         `/api/orders/${encodeURIComponent(orderId)}/payment?token=${encodeURIComponent(token)}&result=${encodeURIComponent(result)}`,
-        { cache: "no-store" },
+        { cache: "no-store", signal: AbortSignal.timeout(8_000) },
       );
       const data: unknown = await response.json();
       if (response.ok && typeof data === "object" && data !== null && "status" in data && typeof data.status === "string") {
@@ -60,12 +60,13 @@ export default function PaymentReturnStatus({
   useEffect(() => {
     let active = true;
     let tries = 0;
+    const startedAt = Date.now();
     let timer: number | undefined;
     const poll = async () => {
       const complete = await checkPayment();
       if (!active || complete) return;
       tries += 1;
-      if (tries < 10) {
+      if (tries < 10 && Date.now() - startedAt < 25_000) {
         timer = window.setTimeout(poll, 2000);
       } else {
         setState("pending");
