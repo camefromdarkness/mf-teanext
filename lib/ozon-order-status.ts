@@ -7,7 +7,7 @@ import { lockMoyskladOrderMutation } from "@/lib/moysklad-order-lock";
 import { prisma } from "@/lib/prisma";
 
 const CANCELLED_STATUS_NAMES = ["Отменен", "Отклонен", "Удален", "Возврат"];
-const PAID_STATUS_NAMES = ["Оплачен", "Оплата получена", "Оплата прошла"];
+const PAID_STATUS_NAMES = ["Подтвержден", "Подтверждён"];
 
 function normalizeStateName(name: string) {
   return name.trim().toLocaleLowerCase("ru").replaceAll("ё", "е");
@@ -85,7 +85,7 @@ export async function syncOzonOrderMoyskladStatus(orderId: string) {
         );
         if (!paidState) {
           throw new Error(
-            "В МойСклад не найден статус оплаты «Оплачен». Добавьте его к статусам заказов, чтобы синхронизировать оплату.",
+            "В МойСклад не найден статус «Подтвержден». Добавьте его к статусам заказов, чтобы синхронизировать оплату.",
           );
         }
         moyskladStatus = await setMoyskladCustomerOrderState(
