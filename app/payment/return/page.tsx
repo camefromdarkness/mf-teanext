@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import PaymentReturnStatus from "./PaymentReturnStatus";
+import styles from "./payment-return.module.css";
 
 type PaymentSearchParams = Promise<{
   orderId?: string;
@@ -22,7 +23,17 @@ async function PaymentReturnContent({
       token={params.token ?? ""}
     />
   ) : (
-    <p>Не удалось определить заказ.</p>
+    <section className={styles.card}>
+      <div className={styles.cardTop}>
+        <span className={styles.brandMark}>MF</span>
+        <span className={styles.brandName}>MOON FLOWER <i>·</i> ЧАЙНЫЙ МАГАЗИН</span>
+      </div>
+      <div className={styles.statusContent}>
+        <p className={styles.eyebrow}>Не нашли заказ</p>
+        <h1>Не удалось определить заказ</h1>
+        <p className={styles.description}>Откройте страницу из сообщения Ozon или перейдите в личный кабинет, чтобы посмотреть свои заказы.</p>
+      </div>
+    </section>
   );
 }
 
@@ -32,13 +43,15 @@ export default function PaymentReturnPage({
   searchParams: PaymentSearchParams;
 }) {
   return (
-    <main style={{ maxWidth: 620, margin: "80px auto", padding: "0 24px", color: "#eee" }}>
-      <h1>Оплата заказа</h1>
+    <main className={styles.page}>
       <Suspense fallback={<p>Проверяем статус оплаты…</p>}>
         <PaymentReturnContent searchParams={searchParams} />
       </Suspense>
-      <p><Link href="/account">Перейти в личный кабинет</Link></p>
-      <p><Link href="/">Вернуться в магазин</Link></p>
+      <nav className={styles.links} aria-label="Дополнительные ссылки">
+        <Link href="/account">Личный кабинет</Link>
+        <span className={styles.separator}>·</span>
+        <Link href="/">Вернуться в магазин</Link>
+      </nav>
     </main>
   );
 }

@@ -1,0 +1,168 @@
+.page {
+  --gold: #d6bd7f;
+  min-height: 100svh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 24px;
+  padding: 48px 20px 28px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(80, 66, 35, .19), transparent 48%),
+    #080908;
+  color: #f2f0e9;
+}
+
+.card {
+  width: min(100%, 560px);
+  overflow: hidden;
+  border: 1px solid #292a25;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #151612, #10110f 62%, #12130f);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, .35);
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 22px 28px;
+  border-bottom: 1px solid #292a25;
+}
+
+.brandMark {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  place-items: center;
+  border: 1px solid rgba(214, 189, 127, .58);
+  border-radius: 50%;
+  color: var(--gold);
+  font-family: Georgia, serif;
+  font-size: 13px;
+  letter-spacing: -1px;
+}
+
+.brandName {
+  color: #c9c7bf;
+  font-size: .68rem;
+  font-weight: 600;
+  letter-spacing: .16em;
+}
+
+.brandName i { padding: 0 5px; color: var(--gold); font-style: normal; }
+
+.statusContent {
+  display: flex;
+  min-height: 380px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 42px 38px 38px;
+  text-align: center;
+}
+
+.mark {
+  display: grid;
+  width: 76px;
+  height: 76px;
+  place-items: center;
+  border: 1px solid;
+  border-radius: 50%;
+}
+
+.mark svg { width: 36px; height: 36px; }
+.markPaid { border-color: rgba(125, 174, 133, .4); background: rgba(74, 125, 83, .14); color: #9ac89d; }
+.markRejected { border-color: rgba(206, 126, 111, .36); background: rgba(153, 67, 55, .13); color: #df9588; }
+.markPending { border-color: rgba(214, 189, 127, .3); background: rgba(214, 189, 127, .08); }
+.markPending span { width: 25px; height: 25px; border: 2px solid rgba(214, 189, 127, .25); border-top-color: var(--gold); border-radius: 50%; animation: spin .8s linear infinite; }
+
+.eyebrow {
+  margin: 24px 0 7px;
+  color: var(--gold);
+  font-size: .7rem;
+  font-weight: 600;
+  letter-spacing: .17em;
+  text-transform: uppercase;
+}
+
+.statusContent h1 {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.9rem, 6vw, 2.45rem);
+  font-weight: 400;
+  letter-spacing: -.035em;
+  line-height: 1.15;
+}
+
+.description {
+  max-width: 390px;
+  margin: 14px 0 26px;
+  color: #aaa99f;
+  font-size: .94rem;
+  line-height: 1.7;
+}
+
+.orderInfo {
+  display: flex;
+  width: min(100%, 350px);
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid #2c2d27;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .018);
+  text-align: left;
+}
+
+.orderInfo span { color: #898a81; font-size: .78rem; }
+.orderInfo strong { color: #e7e2d4; font-size: .85rem; letter-spacing: .04em; }
+
+.retry {
+  margin-top: 16px;
+  padding: 11px 18px;
+  border: 1px solid rgba(214, 189, 127, .55);
+  border-radius: 7px;
+  background: rgba(214, 189, 127, .08);
+  color: #e6d39e;
+  font: inherit;
+  font-size: .86rem;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease;
+}
+
+.retry:hover { border-color: var(--gold); background: rgba(214, 189, 127, .15); }
+.retry:focus-visible, .links a:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+.cardBottom {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px 20px;
+  border-top: 1px solid #292a25;
+  color: #77786f;
+  font-size: .75rem;
+}
+
+.cardBottom a { color: #c4b47e; text-decoration: none; }
+.cardBottom a:hover { color: #ead89f; }
+
+.links { display: flex; align-items: center; gap: 12px; color: #55564f; font-size: .8rem; }
+.links a { color: #a4a49a; text-decoration: none; transition: color .2s ease; }
+.links a:hover { color: var(--gold); }
+.separator { color: #464740; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 520px) {
+  .page { gap: 18px; padding: 24px 14px; }
+  .card { border-radius: 14px; }
+  .cardTop { padding: 18px 20px; }
+  .statusContent { min-height: 350px; padding: 36px 22px 30px; }
+  .cardBottom { flex-wrap: wrap; gap: 4px 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .markPending span { animation-duration: 2s; }
+  .retry, .links a { transition: none; }
+}
