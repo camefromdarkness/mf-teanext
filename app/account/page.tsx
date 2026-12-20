@@ -161,7 +161,7 @@ async function AccountContent() {
                               : order.status === "PAID"
                                 ? "Оплата подтверждена"
                                 : order.status === "REJECTED"
-                                  ? "Отклонен магазином"
+                                  ? "Отменён"
                                   : "Ожидает подтверждения"}
                           </span>
                         </div>
@@ -199,7 +199,7 @@ async function AccountContent() {
                         {isMoyskladUnsuccessful ||
                         order.status === "REJECTED" ? (
                           <p className="account-order-note">
-                            Этот заказ отменён или удалён в МойСклад.
+                            Заказ отменён.
                           </p>
                         ) : order.status === "PAID" ? (
                           <p className="account-order-note">

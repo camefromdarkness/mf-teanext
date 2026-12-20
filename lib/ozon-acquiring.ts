@@ -5,6 +5,7 @@ const PAYMENT_ALGORITHM = "PAY_ALGO_SMS";
 
 type OzonOrderResponse = {
   order?: { id?: unknown; payLink?: unknown };
+  status?: unknown;
   code?: unknown;
   details?: unknown;
   message?: unknown;
@@ -160,6 +161,47 @@ export async function createOzonCheckoutOrder(input: {
     throw new Error("Ozon Acquiring вернул некорректную ссылку на оплату.");
   }
   return { id: result.order.id, payLink: result.order.payLink };
+}
+
+export async function getOzonCheckoutOrderStatus(orderId: string, externalOrderId: string) {
+  const credentials = config();
+  if (!credentials) throw new Error("Ozon Acquiring не настроен.");
+  const fingerprint = [orderId, externalOrderId, credentials.accessKey, credentials.secretKey].join("");
+  const response = await fetch(`${API_URL}/v1/getOrderStatus`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({
+      accessKey: credentials.accessKey,
+      id: orderId,
+      extId: externalOrderId,
+      requestSign: sha256(fingerprint),
+    }),
+  });
+  const result = await response.json().catch(() => null) as OzonOrderResponse | null;
+  if (!response.ok || typeof result?.status !== "string") {
+    throw new Error(`Ozon Acquiring не вернул статус заказа (HTTP ${response.status}).`);
+  }
+  return result.status;
+}
+
+export async function cancelOzonCheckoutOrder(orderId: string) {
+  const credentials = config();
+  if (!credentials) throw new Error("Ozon Acquiring не настроен.");
+  const fingerprint = [orderId, credentials.accessKey, credentials.secretKey].join("");
+  const response = await fetch(`${API_URL}/v1/cancelOrder`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({
+      accessKey: credentials.accessKey,
+      id: orderId,
+      requestSign: sha256(fingerprint),
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(`Ozon Acquiring не отменил неоплаченный заказ (HTTP ${response.status}).`);
+  }
 }
 
 export function verifyOzonNotification(value: unknown): VerifiedOzonNotification | null {

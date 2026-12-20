@@ -123,7 +123,7 @@ export default function AdminOrdersPanel(props: Props) {
                 <option value="all">Все статусы</option>
                 <option value="PENDING">Ожидает подтверждения</option>
                 <option value="PAID">Оплачен</option>
-                <option value="REJECTED">Отклонён</option>
+                <option value="REJECTED">Отменён</option>
               </select>
             </label>
             <label>
@@ -175,7 +175,7 @@ export default function AdminOrdersPanel(props: Props) {
                         : order.status === "PAID"
                           ? "Оплата подтверждена"
                           : order.status === "REJECTED"
-                            ? "Отклонен"
+                            ? "Отменён"
                             : "Ожидает подтверждения"}
                     </span>
                   </div>

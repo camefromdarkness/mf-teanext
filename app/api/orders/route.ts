@@ -222,7 +222,7 @@ export async function POST(request: Request) {
     }
     if (order?.status === "REJECTED") {
       return NextResponse.json(
-        { error: "Этот заказ был отклонён. Создайте новый заказ из корзины." },
+        { error: "Этот заказ отменён. Создайте новый заказ из корзины." },
         { status: 409 },
       );
     }
