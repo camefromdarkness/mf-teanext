@@ -24,8 +24,6 @@ import {
   PERSONAL_DATA_CONSENT_VERSION,
 } from "@/lib/legal-consent";
 import { normalizeRussianPhone } from "@/lib/phone";
-import { buildOrderMessage } from "@/lib/order-message";
-import VkOrderActions from "@/components/VkOrderActions";
 
 type CartModalProps = {
   open: boolean;
@@ -81,7 +79,6 @@ export default function CartModal({
     href?: string;
     linkLabel?: string;
     success?: boolean;
-    orderMessage?: string;
   } | null>(null);
   const lines = cart.flatMap((line) => {
     const tea = teas.find((item) => item.id === line.id);
@@ -188,6 +185,17 @@ export default function CartModal({
     checkoutKey.current = null;
   }, [cart]);
 
+  useEffect(() => {
+    const paymentUrl = checkoutState?.success ? checkoutState.href : undefined;
+    if (!paymentUrl) return;
+
+    const redirectTimer = window.setTimeout(() => {
+      window.location.assign(paymentUrl);
+    }, 1800);
+
+    return () => window.clearTimeout(redirectTimer);
+  }, [checkoutState]);
+
   function close() {
     setCheckoutState(null);
     onClose();
@@ -292,52 +300,21 @@ export default function CartModal({
         result === null ||
         !("orderId" in result) ||
         typeof result.orderId !== "string" ||
-        !("name" in result) ||
-        !(typeof result.name === "string" || result.name === null) ||
-        !("phoneNumber" in result) ||
-        typeof result.phoneNumber !== "string" ||
         !("total" in result) ||
         typeof result.total !== "number" ||
-        !("items" in result) ||
-        !Array.isArray(result.items)
+        !("paymentUrl" in result) ||
+        typeof result.paymentUrl !== "string" ||
+        !result.paymentUrl.startsWith("https://")
       ) {
         throw new Error("Сервер вернул некорректные данные заказа.");
       }
 
-      const orderItems = result.items.map((item) => {
-        if (
-          typeof item !== "object" ||
-          item === null ||
-          !("name" in item) ||
-          typeof item.name !== "string" ||
-          !("quantity" in item) ||
-          typeof item.quantity !== "number" ||
-          !("unitPrice" in item) ||
-          typeof item.unitPrice !== "number" ||
-          !("unit" in item) ||
-          typeof item.unit !== "string"
-        ) {
-          throw new Error("Сервер вернул некорректный состав заказа.");
-        }
-        return {
-          teaName: item.name,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          teaUnit: item.unit,
-        };
-      });
-      const orderMessage = buildOrderMessage({
-        id: result.orderId,
-        contactName: result.name,
-        phoneNumber: result.phoneNumber,
-        total: result.total,
-        items: orderItems,
-      });
       checkoutKey.current = null;
       setCheckoutState({
-        message: `Заказ WEB-${result.orderId.slice(-8).toUpperCase()} создан. Нажмите кнопку ниже, чтобы скопировать состав и открыть диалог VK. В диалоге вставьте текст и отправьте его.`,
+        message: `Заказ WEB-${result.orderId.slice(-8).toUpperCase()} на ${formatPrice(result.total)} ₽ создан. Переходим к оплате через Ozon Pay.`,
+        href: result.paymentUrl,
+        linkLabel: "Перейти к оплате",
         success: true,
-        orderMessage,
       });
       onOrderCreated();
     } catch (error) {
@@ -642,14 +619,10 @@ export default function CartModal({
           {checkoutState && (
             <div className="cart-checkout-result" role="status">
               <p>{checkoutState.message}</p>
-              {checkoutState.orderMessage ? (
-                <VkOrderActions message={checkoutState.orderMessage} />
-              ) : checkoutState.href &&
+              {checkoutState.href &&
                 (checkoutState.href.startsWith("https://") ? (
                   <a
                     href={checkoutState.href}
-                    target="_blank"
-                    rel="noreferrer"
                   >
                     {checkoutState.linkLabel}
                   </a>
