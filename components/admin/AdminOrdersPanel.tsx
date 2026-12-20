@@ -170,13 +170,11 @@ export default function AdminOrdersPanel(props: Props) {
                       </time>
                     </div>
                     <span>
-                      {order.moyskladStatus
-                        ? `${isUnsuccessfulMoyskladStatus(order.moyskladStatus, order.moyskladStatusType) ? "Не принят — " : "МойСклад — "}${order.moyskladStatus}`
-                        : order.status === "PAID"
-                          ? "Оплата подтверждена"
-                          : order.status === "REJECTED"
-                            ? "Отменён"
-                            : "Ожидает подтверждения"}
+                      {order.status === "PAID"
+                        ? "Оплачен"
+                        : order.status === "REJECTED"
+                          ? "Отменён"
+                          : "Ожидает оплаты"}
                     </span>
                   </div>
                   <p>

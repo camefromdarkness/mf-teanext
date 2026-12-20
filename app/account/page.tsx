@@ -156,14 +156,17 @@ async function AccountContent() {
                             </time>
                           </div>
                           <span className="account-order-status">
-                            {order.moyskladStatus
-                              ? `МойСклад: ${order.moyskladStatus}`
-                              : order.status === "PAID"
-                                ? "Оплата подтверждена"
-                                : order.status === "REJECTED"
-                                  ? "Отменён"
-                                  : "Ожидает подтверждения"}
+                            {order.status === "PAID"
+                              ? "Оплачен"
+                              : order.status === "REJECTED"
+                                ? "Отменён"
+                                : "Ожидает оплаты"}
                           </span>
+                          {order.moyskladStatus && (
+                            <span className="account-order-status">
+                              МойСклад: {order.moyskladStatus}
+                            </span>
+                          )}
                         </div>
                         <ul>
                           {order.items.map((item) => (
