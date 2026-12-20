@@ -6,6 +6,7 @@ const PAYMENT_ALGORITHM = "PAY_ALGO_SMS";
 type OzonOrderResponse = {
   order?: { id?: unknown; payLink?: unknown };
   code?: unknown;
+  details?: unknown;
   message?: unknown;
 };
 
@@ -42,6 +43,36 @@ function config() {
 
 function sha256(value: string) {
   return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+function summarizeOzonErrorDetails(details: unknown) {
+  if (!Array.isArray(details)) return null;
+
+  const summaries: string[] = [];
+  for (const detail of details) {
+    if (typeof detail !== "object" || detail === null || Array.isArray(detail)) {
+      if (typeof detail === "string") summaries.push(detail);
+      continue;
+    }
+
+    const record = detail as Record<string, unknown>;
+    if (Array.isArray(record.fieldViolations)) {
+      for (const violation of record.fieldViolations) {
+        if (typeof violation !== "object" || violation === null || Array.isArray(violation)) continue;
+        const fields = violation as Record<string, unknown>;
+        const field = typeof fields.field === "string" ? fields.field : "";
+        const description = typeof fields.description === "string" ? fields.description : "";
+        const summary = [field, description].filter(Boolean).join(": ");
+        if (summary) summaries.push(summary);
+      }
+    }
+
+    for (const key of ["reason", "message", "description"]) {
+      if (typeof record[key] === "string") summaries.push(record[key]);
+    }
+  }
+
+  return summaries.length ? summaries.join("; ").slice(0, 240) : null;
 }
 
 export function ozonAcquiringIsConfigured() {
@@ -97,8 +128,10 @@ export async function createOzonCheckoutOrder(input: {
       typeof result?.message === "string"
         ? `: ${result.message.slice(0, 240)}`
         : "";
+    const errorDetails = summarizeOzonErrorDetails(result?.details);
+    const errorDetailsMessage = errorDetails ? `; details: ${errorDetails}` : "";
     throw new Error(
-      `Ozon Acquiring не создал платёж (HTTP ${response.status}${errorCode})${errorMessage}.`,
+      `Ozon Acquiring не создал платёж (HTTP ${response.status}${errorCode})${errorMessage}${errorDetailsMessage}.`,
     );
   }
   if (typeof result?.order?.id !== "string" || typeof result.order.payLink !== "string") {
