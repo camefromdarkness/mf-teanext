@@ -242,15 +242,21 @@
         gap: 18px;
     }
 
-    .logo {
-        height: 60px;
-        width: auto;
+    .logo-frame {
+        position: relative;
         display: block;
+        flex: 0 0 120px;
+        width: 120px;
+        height: 60px;
+    }
+
+    .logo-image {
+        object-fit: contain;
         filter: drop-shadow(0 0 20px rgba(255, 255, 255, 0.05));
         transition: transform 0.4s ease, filter 0.4s ease;
     }
 
-    .logo:hover {
+    .logo-image:hover {
         transform: scale(1.03);
         filter: drop-shadow(0 0 30px rgba(255, 255, 255, 0.15));
     }
@@ -1558,7 +1564,7 @@
         .account-link svg { width: 21px; height: 21px; }
 
         .brand { gap: 8px; }
-        .logo { height: 40px; }
+        .logo-frame { flex-basis: 80px; width: 80px; height: 40px; }
         .brand-name { font-size: 1.15em; letter-spacing: 1px; }
 
         .catalog { padding: 30px 16px; gap: 14px; }
@@ -1792,7 +1798,7 @@
 
         @media (max-width: 360px) {
             .brand { gap: 6px; }
-            .logo { height: 36px; }
+            .logo-frame { flex-basis: 72px; width: 72px; height: 36px; }
             .brand-name { font-size: 1em; letter-spacing: 0.6px; }
         }
 

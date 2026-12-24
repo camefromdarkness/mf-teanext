@@ -4,6 +4,7 @@ import Link from "next/link";
 type HeaderProps = {
   cartCount: number;
   onOpenCart: () => void;
+  logoUrl: string;
 };
 
 function CartIcon() {
@@ -24,18 +25,13 @@ function CartIcon() {
   );
 }
 
-export default function Header({ cartCount, onOpenCart }: HeaderProps) {
+export default function Header({ cartCount, onOpenCart, logoUrl }: HeaderProps) {
   return (
     <header>
       <a className="brand" href="#" aria-label="MOON FLOWER — на главную">
-        <Image
-          src="/logo.png"
-          alt=""
-          className="logo"
-          width={120}
-          height={120}
-          loading="eager"
-        />
+        <span className="logo-frame">
+          <Image src={logoUrl} alt="" className="logo-image" fill sizes="(max-width: 600px) 80px, 120px" priority />
+        </span>
         <span className="brand-name">MOON FLOWER</span>
       </a>
       <Link className="reviews-nav-link" href="/reviews">Отзывы</Link>

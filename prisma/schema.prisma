@@ -77,6 +77,12 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
+model SiteSetting {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
 model Tea {
   id                   Int        @id @default(autoincrement())
   moyskladAssortmentId String?    @unique

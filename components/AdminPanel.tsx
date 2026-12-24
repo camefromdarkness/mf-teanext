@@ -9,6 +9,7 @@ import AdminActionDialogs from "@/components/admin/AdminActionDialogs";
 import AdminOrdersPanel from "@/components/admin/AdminOrdersPanel";
 import AdminTeaEditor from "@/components/admin/AdminTeaEditor";
 import AdminTeaList from "@/components/admin/AdminTeaList";
+import AdminDesignPanel from "@/components/AdminDesignPanel";
 import { readResponseError } from "@/components/admin/admin-utils";
 import useAdminCatalog from "@/components/admin/useAdminCatalog";
 import {
@@ -139,7 +140,7 @@ export default function AdminPanel({
     addImageFromLibrary,
     deleteLibraryImage,
   } = catalog;
-  const [activeTab, setActiveTab] = useState<"catalog" | "orders" | "reviews" | "users">(
+  const [activeTab, setActiveTab] = useState<"catalog" | "orders" | "reviews" | "users" | "design">(
     "catalog",
   );
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -528,6 +529,19 @@ export default function AdminPanel({
             Пользователи
           </button>
         )}
+        {canManageUsers && (
+          <button
+            type="button"
+            role="tab"
+            id="admin-design-tab"
+            aria-controls="admin-design-panel"
+            aria-selected={activeTab === "design"}
+            className={activeTab === "design" ? "active" : ""}
+            onClick={() => setActiveTab("design")}
+          >
+            Дизайн
+          </button>
+        )}
       </nav>
       {activeTab === "catalog" ? (
       <div
@@ -607,8 +621,10 @@ export default function AdminPanel({
         <div role="tabpanel" id="admin-reviews-panel" aria-labelledby="admin-reviews-tab">
           <ReviewsModeration />
         </div>
-      ) : (
+      ) : activeTab === "users" ? (
         <AdminUsersPanel role={role} currentUserId={currentUserId} />
+      ) : (
+        <AdminDesignPanel />
       )}
       <AdminActionDialogs
         tea={teaPendingDeletion}

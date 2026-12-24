@@ -96,9 +96,11 @@ function updateCart(
 export default function TeaStore({
   teas,
   autoCancelHours,
+  logoUrl,
 }: {
   teas: Tea[];
   autoCancelHours: number;
+  logoUrl: string;
 }) {
   const [currentTeas, setCurrentTeas] = useState(teas);
   const [search, setSearch] = useState("");
@@ -235,7 +237,7 @@ export default function TeaStore({
 
   return (
     <>
-      <Header cartCount={cartCount} onOpenCart={() => setCartOpen(true)} />
+      <Header cartCount={cartCount} onOpenCart={() => setCartOpen(true)} logoUrl={logoUrl} />
       <main>
         {stockUnavailable && (
           <p className="cart-stock-warning" role="status">

@@ -118,7 +118,7 @@ export async function createOzonCheckoutOrder(input: {
         name: item.name,
         quantity: item.quantity,
         price: { currencyCode: "643", value: String(item.unitPriceRubles * 100) },
-        vat: "VAT_0",
+        vat: "VAT_5",
       })),
       paymentAlgorithm: PAYMENT_ALGORITHM,
       fiscalizationPhone: input.phoneNumber,
